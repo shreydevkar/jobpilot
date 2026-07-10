@@ -1,7 +1,8 @@
 # Secrets & personal data — NEVER commit these.
-# Both hold PII (name, phone, email, full work history).
+# These hold PII (name, phone, email, full work history, personal motivations).
 .env
 config/profile.yaml
+config/voice.yaml
 data/resume_base.json
 
 # Config backups written by the settings page (copies of the above)

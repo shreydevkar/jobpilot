@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+<body>
+  <h1>Apply for Data Scientist, GTM</h1>
+  <form id="application_form" action="/submit" method="post"
+        onsubmit="window.__submitted = true; return false;">
+    <label for="first_name">First Name *</label>
+    <input type="text" id="first_name" name="job_application[first_name]" required>
+
+    <label for="email">Email *</label>
+    <input type="email" id="email" name="job_application[email]" required>
+
+    <label for="resume">Resume *</label>
+    <input type="file" id="resume" name="job_application[resume]">
+
+    <!-- Handled by COVER_LETTER_FIELDS, not by the answer drafter. -->
+    <label for="cover_letter_text">Cover Letter</label>
+    <textarea id="cover_letter_text" name="job_application[cover_letter_text]"></textarea>
+
+    <!-- The real Greenhouse shape: the word-count hint lives in a separate
+         description element, NOT in the label. -->
+    <label for="question_why">Why Anthropic? *</label>
+    <textarea id="question_why" name="job_application[answers][why]" required
+              aria-describedby="question_why-description"></textarea>
+    <div id="question_why-description">Why do you want to work at Anthropic?
+      (We value this response highly - great answers are often 200-400 words.)</div>
+
+    <!-- Label supplied via aria-label rather than a <label> element. -->
+    <textarea id="question_proud" name="job_application[answers][proud]"
+              aria-label="Tell us about something you built that you are proud of."></textarea>
+
+    <!-- Too short to be a real question; must be ignored, not guessed at. -->
+    <label for="question_notes">Notes</label>
+    <textarea id="question_notes" name="job_application[answers][notes]"></textarea>
+
+    <!-- Greenhouse's catch-all box. Long enough to pass a length check, but it
+         asks nothing. Drafting an essay here duplicates the real answer. -->
+    <label for="question_extra">Additional Information</label>
+    <textarea id="question_extra" name="job_application[answers][extra]"></textarea>
+
+    <button type="submit" id="submit_app">Submit Application</button>
+  </form>
+</body>
+</html>

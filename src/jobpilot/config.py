@@ -48,3 +48,16 @@ def load_sources() -> dict:
 
 def load_scoring_weights() -> dict:
     return _load_yaml(CONFIG_DIR / "scoring_weights.yaml")
+
+
+def load_voice() -> dict:
+    """Voice grounding for open-ended application answers.
+
+    The one config we deliberately send to the model: it is the only source of
+    conviction a generated answer has. Absent file returns {} — every other
+    feature keeps working without it, and answers.py raises its own error.
+    """
+    path = CONFIG_DIR / "voice.yaml"
+    if not path.exists():
+        return {}
+    return _load_yaml(path)

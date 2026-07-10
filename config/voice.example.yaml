@@ -1,0 +1,42 @@
+# Your voice, for open-ended application questions ("Why this company?",
+# "Tell us about something you built"). Copy to config/voice.yaml and edit.
+#
+# UNLIKE profile.yaml, THIS FILE IS SENT TO THE MODEL. That is its entire
+# purpose: a generated answer has no source of conviction except this file, and
+# an answer with no conviction is worse than an empty box. Put nothing here you
+# would not paste into an application yourself — no visa status, no phone
+# number, no salary expectations.
+#
+# Nothing here is invented for you. If you leave `motivations` empty, JobPilot
+# refuses to generate answers rather than make something up on your behalf.
+
+# Why you do this work. Two to five, concrete, in your own words.
+# These carry the whole answer. Vague entries produce vague answers.
+motivations:
+  - >-
+    Example: I keep building determinism layers on top of probabilistic systems,
+    because a model that is right 95% of the time is useless when the other 5%
+    is a wrong number someone acts on.
+
+# Things you actually did and would happily discuss for ten minutes in an
+# interview. Each must be traceable to something in data/resume_base.json —
+# the fabrication gate checks generated answers against both files.
+stories:
+  - id: example-story
+    text: >-
+      Example: nobody asked me to, but I built a quality gate that rejects any
+      LLM rewrite of my resume that introduces a skill I never had.
+
+# Hard rules the generated answer must obey. These become prompt constraints,
+# and they are the difference between your voice and generic LLM register.
+avoid:
+  - Never claim I read a specific paper, blog post, or book.
+  - Never use the words "passionate", "excited", or "thrilled".
+  - Never claim experience with a technology that is not on my resume.
+  - Never invent a personal anecdote, conversation, or mentor.
+  - Do not mention visa status, sponsorship, or salary.
+
+# Optional. How the writing should sound.
+tone: >-
+  Plain, direct, specific. Short sentences. Concrete over abstract. No corporate
+  register, no enthusiasm-signalling, no rhetorical questions.
