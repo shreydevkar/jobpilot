@@ -8,6 +8,8 @@ human-readable breakdown (shown on the dashboard's fit-breakdown panel).
 
 from __future__ import annotations
 
+from jobpilot import eligibility
+
 EXCLUSION_TITLE_WORDS = ("senior", "staff", "principal", "lead ", "manager", "director", "sr.", "sr ")
 NEW_GRAD_TITLE_HINTS = ("new grad", "new college grad", "university grad", "early career",
                         "entry level", "entry-level", "campus", "graduate", " i,", " i ", " 1 ")
@@ -112,7 +114,14 @@ def score_job(job: dict, requirements: dict, profile: dict, weights_by_track: di
         denominator += weight
     fit = round(100 * numerator / denominator, 1) if denominator > 0 else 0.0
 
+    # A knockout caps the score. Without this the ranking surfaces PhD-only and
+    # senior roles at the top, and you only learn they're futile at tailoring time.
+    failures = eligibility.check(job, requirements, profile)
+    fit = eligibility.cap(fit, failures)
+
     lines = [f"track={track}"]
+    for failure in failures:
+        lines.append(f"KNOCKOUT — {failure}")
     for name, weight in weights.items():
         if name not in components:
             continue

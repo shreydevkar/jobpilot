@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from jobpilot import eligibility
 from jobpilot.llm import ClaudeCLI, render_prompt
 
 WEIGHTS = {
@@ -24,8 +25,7 @@ WEIGHTS = {
     "relevance_ordering": 0.05,
 }
 
-# A failed knockout caps the total. Real screens hard-reject; they don't deduct.
-KNOCKOUT_CAP = 40.0
+KNOCKOUT_CAP = eligibility.KNOCKOUT_CAP
 
 # Common ATS synonym collisions. Keys and values are matched case-insensitively.
 SYNONYMS = {
@@ -38,13 +38,6 @@ SYNONYMS = {
 
 _NUMBER_RE = re.compile(r"\b\d[\d,.]*\s*%|\b\d[\d,.]*x\b|\$\s?\d|\b\d{2,}\b", re.IGNORECASE)
 _WORD_RE = re.compile(r"[a-z0-9][a-z0-9+#.\-/]*", re.IGNORECASE)
-
-_AUTH_KNOCKOUT_RE = re.compile(
-    r"(without (?:the need for )?sponsorship|no sponsorship|not sponsor|"
-    r"us citizen|u\.s\. citizen|security clearance|citizens only)", re.IGNORECASE
-)
-_DEGREE_KNOCKOUT_RE = re.compile(r"\b(phd|ph\.d|doctorate|master'?s (?:degree )?required)\b", re.IGNORECASE)
-_YEARS_RE = re.compile(r"\b(\d+)\+?\s*years?\b", re.IGNORECASE)
 
 
 @dataclass
@@ -142,29 +135,12 @@ def keyword_coverage(requirements: dict, resume_text: str) -> tuple[float, list[
 
 
 def knockouts(job: dict, requirements: dict, profile: dict, resume_text: str) -> tuple[float, list[str]]:
-    """Work authorization, degree, years of experience. Any failure caps the score."""
-    failures: list[str] = []
-    blob = " ".join(
-        [job.get("description") or ""]
-        + [r["text"] for r in requirements.get("must_have", [])]
-        + [r["text"] for r in requirements.get("disqualifiers", [])]
-    )
+    """Work authorization, degree, years of experience. Any failure caps the score.
 
-    requires_sponsorship = (profile.get("visa") or {}).get("requires_sponsorship", False)
-    if requires_sponsorship:
-        if job.get("sponsorship_status") == "no_sponsorship" or _AUTH_KNOCKOUT_RE.search(blob):
-            failures.append("work authorization: posting requires status you don't have (F-1 needs sponsorship)")
-
-    if _DEGREE_KNOCKOUT_RE.search(blob):
-        failures.append("degree: posting requires an advanced degree")
-
-    years_required = requirements.get("years_experience_required")
-    if years_required is None:
-        matches = [int(m) for m in _YEARS_RE.findall(blob)]
-        years_required = max(matches) if matches else None
-    if years_required and years_required > 2:
-        failures.append(f"experience: posting asks for {years_required}+ years")
-
+    Delegates to jobpilot.eligibility so the fit ranking and the strength score
+    agree about what makes an application futile.
+    """
+    failures = eligibility.check(job, requirements, profile)
     return (0.0 if failures else 1.0), failures
 
 
