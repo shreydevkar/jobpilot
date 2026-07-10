@@ -64,12 +64,27 @@
       });
       es.addEventListener('task.done', (e) => {
         const d = JSON.parse(e.data);
+        const r = d.result || {};
         if (d.kind === 'tailor') {
-          const r = d.result || {};
           toast(`Tailoring complete — strength ${r.strength}${r.capped ? ' (knockout)' : ''}. Reload to download.`, 'success');
         } else if (d.kind === 'screen') {
-          const r = d.result || {};
           toast(`Screener verdict: ${r.verdict} (${r.score ?? '—'}/100)`, 'success');
+        } else if (d.kind === 'autopilot') {
+          if (r.message) {
+            toast(`Autopilot: ${r.message}.`, 'info');
+          } else {
+            toast(`Autopilot done — tailored ${r.tailored}, failed ${r.failed}, ` +
+                  `${r.calls} claude calls. Reload to see the resumes.`, 'success');
+          }
+        } else if (d.kind === 'refresh') {
+          toast(`Refresh complete — ${r.new_jobs} new jobs, ${r.scored} scored. Reload to see them.`, 'success');
+        } else if (d.kind === 'prefill') {
+          if ((r.unverified || []).length) {
+            toast(`Prefilled, but ${r.unverified.length} answer(s) carry unverified claims — ` +
+                  `look for [UNVERIFIED] in the form before you submit.`, 'error');
+          } else {
+            toast(`Form prefilled. Review it, submit yourself, then click 'Mark applied'.`, 'success');
+          }
         }
         const el = document.getElementById(`task-status-${d.job_id}`);
         if (el) el.textContent = 'done';

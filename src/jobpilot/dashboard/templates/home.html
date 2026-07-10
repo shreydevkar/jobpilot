@@ -16,6 +16,12 @@
       scheduler: {{ 'on' if scheduler_on else 'off' }}
     </span>
     <span id="task-status-0" class="text-xs italic text-slate-400"></span>
+    <button hx-post="/actions/autopilot" hx-vals='{"top": 5, "min_score": 70}'
+            hx-target="#toasts" hx-swap="beforeend"
+            title="Tailor the top 5 unapplied jobs. Prefill still needs your click."
+            class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
+      Autopilot ×5
+    </button>
     <button hx-post="/actions/refresh" hx-target="#toasts" hx-swap="beforeend"
             class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
       Refresh

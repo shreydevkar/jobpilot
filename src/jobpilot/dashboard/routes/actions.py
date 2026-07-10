@@ -87,6 +87,58 @@ def tailor(request: Request, job_id: int):
     return _toast(request, "Tailoring started — you'll get a toast when the resume is ready.")
 
 
+@router.post("/autopilot", response_class=HTMLResponse)
+def autopilot(request: Request, top: int = Form(5), min_score: float = Form(70.0)):
+    """Tailor the top N unapplied jobs so a resume is waiting when you open them.
+
+    Prefill is NOT automated: the headed browser is the human-review step (§19).
+    """
+    top = max(1, min(top, 25))  # a runaway N would burn the subscription window
+    queue = request.app.state.queue
+
+    def work(task: Task) -> dict:
+        from jobpilot.llm import QuotaExhausted
+        from jobpilot.llm.claude_cli import ClaudeCLI
+        from jobpilot.tailor import pipeline
+        from jobpilot.tailor.resume_builder import ResumeBuildError
+
+        worker_conn = db.connect(request.app.state.db_path, same_thread=False)
+        try:
+            rows = worker_conn.execute(
+                """SELECT j.id, j.company, j.title
+                     FROM jobs j
+                LEFT JOIN applications a ON a.job_id = j.id
+                    WHERE a.id IS NULL AND j.fit_score >= ?
+                      AND j.sponsorship_status IN ('sponsors', 'unknown')
+                 ORDER BY j.fit_score DESC LIMIT ?""",
+                (min_score, top),
+            ).fetchall()
+            if not rows:
+                return {"tailored": 0, "message": "nothing above that score is unapplied"}
+
+            # ONE client across all jobs, or each gets a fresh rate-limit window.
+            client = ClaudeCLI(conn=worker_conn)
+            done, failed = [], []
+            for i, row in enumerate(rows, 1):
+                queue.progress(task, f"[{i}/{len(rows)}] tailoring {row['company']} — {row['title'][:40]}")
+                try:
+                    pipeline.run(worker_conn, row["id"], cli=client)
+                except QuotaExhausted:
+                    queue.progress(task, f"quota hit — stopped after {len(done)}; re-run later")
+                    break
+                except ResumeBuildError:
+                    failed.append(row["id"])
+                    continue
+                done.append(row["id"])
+            return {"tailored": len(done), "failed": len(failed), "calls": client.calls_made}
+        finally:
+            worker_conn.close()
+
+    queue.submit("autopilot", 0, work)
+    return _toast(request, f"Autopilot started — tailoring up to {top} jobs. "
+                           "Resumes appear on each job page as they finish.")
+
+
 @router.post("/screen/{job_id}", response_class=HTMLResponse)
 def screen(request: Request, job_id: int):
     """Opt-in AI-recruiter simulation (§11.5). One claude CLI call."""
@@ -133,18 +185,33 @@ def prefill(request: Request, job_id: int):
     def work(task: Task) -> dict:
         from jobpilot.apply.session import browser_page
         from jobpilot.config import load_profile
+        from jobpilot.llm import ClaudeCLI
 
         worker_conn = db.connect(request.app.state.db_path, same_thread=False)
         try:
             ctx = apply_pipeline.prepare(worker_conn, job_id)
             queue.progress(task, f"opening {ctx.ats} form")
             with browser_page() as page:
-                report = apply_pipeline.prefill_page(page, ctx, load_profile())
+                # Without a cli the open-ended questions are left blank.
+                report = apply_pipeline.prefill_page(
+                    page, ctx, load_profile(),
+                    cli=ClaudeCLI(conn=worker_conn),
+                    on_progress=lambda msg: queue.progress(task, msg),
+                )
                 apply_pipeline.mark_prefilled(worker_conn, job_id)
+                if report.unverified:
+                    queue.progress(task, f"⚠ {len(report.unverified)} answer(s) contain "
+                                         f"unverified claims — marked in the form text")
                 queue.progress(task, "form prefilled — review it, submit yourself, then click 'Mark applied'")
                 # Hold the browser open until the human closes it.
                 page.wait_for_event("close", timeout=30 * 60 * 1000)
-            return {"filled": report.filled + report.uploaded, "skipped": report.skipped}
+            return {
+                "filled": report.filled + report.uploaded,
+                "skipped": report.skipped,
+                "answered": report.answered,
+                "unverified": report.unverified,
+                "answers_path": str(report.answers_path) if report.answers_path else None,
+            }
         finally:
             worker_conn.close()
 

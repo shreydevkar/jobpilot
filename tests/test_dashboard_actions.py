@@ -123,6 +123,70 @@ def test_tailor_action_enqueues_and_reports_error_for_skeleton_resume(client, sk
     assert "Traceback" not in task.error  # §2: no stack traces leak
 
 
+def test_home_has_an_autopilot_button(client):
+    body = client.get("/").text
+    assert 'hx-post="/actions/autopilot"' in body
+    assert "Autopilot" in body
+
+
+@pytest.mark.parametrize("kind", ["tailor", "screen", "autopilot", "refresh", "prefill"])
+def test_sse_client_reports_completion_for_every_task_kind(client, kind):
+    """A background task that finishes with no toast is indistinguishable from one
+    that hung. Every kind queued anywhere must be handled in the task.done listener."""
+    body = client.get("/").text
+    assert f"d.kind === '{kind}'" in body
+
+
+def _drain(client, timeout: float = 5.0):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        tasks = list(client.app.state.queue.tasks.values())
+        if tasks and all(t.status in ("done", "error") for t in tasks):
+            return tasks
+        time.sleep(0.05)
+    return list(client.app.state.queue.tasks.values())
+
+
+def test_autopilot_enqueues_and_reports(client, skeleton_resume):
+    """A skeleton resume fails the placeholder check BEFORE any claude call (§11),
+    so this exercises the whole loop without spending a single CLI call."""
+    r = client.post("/actions/autopilot", data={"top": 5, "min_score": 70})
+    assert r.status_code == 200 and "Autopilot started" in r.text
+
+    task = _drain(client)[0]
+    assert task.status == "done", task.error
+    assert task.result["tailored"] == 0
+    assert task.result["failed"] == 2       # both seeded jobs qualify, both have no real resume
+    assert task.result["calls"] == 0        # the placeholder gate ran first
+
+
+def test_autopilot_skips_jobs_below_min_score(client, skeleton_resume):
+    r = client.post("/actions/autopilot", data={"top": 5, "min_score": 99})
+    assert r.status_code == 200
+
+    task = _drain(client)[0]
+    assert task.status == "done"
+    assert task.result["tailored"] == 0
+    assert "nothing above that score" in task.result["message"]
+
+
+def test_autopilot_skips_already_applied_jobs(client, skeleton_resume):
+    conn = _db(client)
+    conn.execute("INSERT INTO applications (job_id, status, last_updated) VALUES (1,'tailored','x')")
+    conn.commit()
+    conn.close()
+
+    client.post("/actions/autopilot", data={"top": 5, "min_score": 70})
+    task = _drain(client)[0]
+    assert task.result["failed"] == 1       # job 1 already has an application row
+
+
+def test_autopilot_clamps_a_runaway_top(client, skeleton_resume):
+    """A huge N would burn the subscription usage window (§10.1)."""
+    r = client.post("/actions/autopilot", data={"top": 9999, "min_score": 70})
+    assert "up to 25 jobs" in r.text
+
+
 def test_job_detail_hides_strength_panel_for_skeleton_resume(client, skeleton_resume):
     r = client.get("/jobs/1")
     assert "Application strength" in r.text

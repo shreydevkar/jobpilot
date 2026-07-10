@@ -234,12 +234,89 @@ def tailor(
 
 
 @app.command()
-def apply(job_id: int) -> None:
+def autopilot(
+    top: int = typer.Option(5, "--top", help="How many unapplied jobs to tailor"),
+    min_score: float = typer.Option(70.0, "--min-score", help="Skip jobs below this fit score"),
+    include_unknown: bool = typer.Option(True, help="Include sponsorship='unknown' jobs"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be tailored, call nothing"),
+) -> None:
+    """Tailor the top unapplied jobs in one go, so a resume is waiting when you open them.
+
+    Prefill stays manual: the headed browser is the human-review safety net (§19).
+    """
+    from jobpilot import db
+    from jobpilot.llm import QuotaExhausted
+    from jobpilot.llm.claude_cli import ClaudeCLI
+    from jobpilot.tailor import pipeline
+    from jobpilot.tailor.resume_builder import ResumeBuildError
+
+    statuses = ("sponsors", "unknown") if include_unknown else ("sponsors",)
+    conn = db.init()
+    rows = conn.execute(
+        f"""SELECT j.id, j.company, j.title, j.fit_score
+              FROM jobs j
+         LEFT JOIN applications a ON a.job_id = j.id
+             WHERE a.id IS NULL
+               AND j.fit_score >= ?
+               AND j.sponsorship_status IN ({','.join('?' * len(statuses))})
+          ORDER BY j.fit_score DESC
+             LIMIT ?""",
+        (min_score, *statuses, top),
+    ).fetchall()
+
+    if not rows:
+        console.print("[yellow]Nothing to tailor — no unapplied jobs above that score.[/]")
+        conn.close()
+        return
+
+    console.print(f"[bold]{len(rows)} job(s) to tailor[/]  (sponsorship: {', '.join(statuses)})\n")
+    for row in rows:
+        console.print(f"  {row['fit_score']:>5.1f}  {row['company']} — {row['title'][:52]}")
+
+    if dry_run:
+        console.print("\n[dim]--dry-run: no CLI calls made[/]")
+        conn.close()
+        return
+
+    # ONE client across every job: a fresh ClaudeCLI per job would reset the
+    # per-minute and per-hour windows and defeat the §10.1 throttle entirely.
+    client = ClaudeCLI(conn=conn)
+    tailored, failed = 0, 0
+
+    for row in rows:
+        console.print(f"\n[bold]{row['company']}[/] — {row['title'][:60]}")
+        try:
+            result = pipeline.run(
+                conn, row["id"], cli=client,
+                on_progress=lambda msg: console.print(f"  {msg}…"),
+            )
+        except QuotaExhausted as exc:
+            console.print(f"\n[red]{exc}[/]")
+            console.print(f"[yellow]Stopped after {tailored} job(s). Re-run later — cached work is skipped.[/]")
+            break
+        except ResumeBuildError as exc:
+            console.print(f"  [red]{exc}[/]")
+            failed += 1
+            continue
+        tailored += 1
+        console.print(f"  [green]strength {result.strength.score:.0f}/100[/]  {result.resume_path.name}")
+
+    conn.close()
+    console.print(f"\n[bold]Done.[/] tailored {tailored}, failed {failed}, "
+                  f"claude calls used: {client.calls_made}")
+
+
+@app.command()
+def apply(
+    job_id: int,
+    no_answers: bool = typer.Option(False, "--no-answers", help="Leave open-ended questions blank"),
+) -> None:
     """Open the application in a real browser, prefill it, and stop before submit."""
     from jobpilot import db
     from jobpilot.apply import pipeline
     from jobpilot.apply.session import browser_page
     from jobpilot.config import load_profile
+    from jobpilot.llm import ClaudeCLI
 
     conn = db.init()
     try:
@@ -252,15 +329,35 @@ def apply(job_id: int) -> None:
     profile = load_profile()
     console.print(f"Opening {ctx.ats} application for [bold]{ctx.job['company']}[/] — {ctx.job['title']}")
 
+    cli_client = None if no_answers else ClaudeCLI(conn=conn)
+
     with browser_page() as page:
-        report = pipeline.prefill_page(page, ctx, profile)
+        report = pipeline.prefill_page(
+            page, ctx, profile, cli=cli_client,
+            on_progress=lambda msg: console.print(f"  {msg}…"),
+        )
         pipeline.mark_prefilled(conn, job_id)
 
         console.print(f"\n[green]✓ Form prefilled.[/] Review in the browser.")
         if report.filled or report.uploaded:
             console.print(f"  filled: {', '.join(report.filled + report.uploaded)}")
+        for item in report.answered:
+            console.print(f"  [green]answered[/] {item}")
         for item in report.skipped:
             console.print(f"  [yellow]left blank[/] {item}")
+
+        if report.answers_path:
+            console.print(f"\n[green]answers[/] {report.answers_path}")
+            console.print("  [dim]edit that file and re-run to prefill your own wording[/]")
+
+        if report.unverified:
+            console.print(
+                f"\n[red]⚠ {len(report.unverified)} answer(s) contain unverified claims[/] "
+                f"— marked [bold]{pipeline.answers_mod.MARKER}[/] in the form text:"
+            )
+            for item in report.unverified:
+                console.print(f"  [red]•[/] {item}")
+            console.print("  [yellow]Check each claim, then delete the marker before you submit.[/]")
 
         console.print(
             "\n[bold]JobPilot never submits for you.[/]\n"
