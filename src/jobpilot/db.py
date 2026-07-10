@@ -35,6 +35,10 @@ def connect(path: Path | None = None, same_thread: bool = True) -> sqlite3.Conne
 _MIGRATIONS = (
     ("jobs", "deadline", "TEXT"),
     ("jobs", "dismissed", "INTEGER DEFAULT 0"),
+    # Persisted so re-scoring never has to re-ask the model (see score/pipeline).
+    ("jobs", "seniority_level", "TEXT"),
+    ("jobs", "years_experience", "INTEGER"),
+    ("jobs", "analyzed_at", "TEXT"),
 )
 
 
@@ -43,6 +47,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
         existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
         if column not in existing:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+    # Backfill analyzed_at for rows scored before the column existed. Without
+    # this, the next re-score would pay to re-extract requirements it already has.
+    conn.execute(
+        "UPDATE jobs SET analyzed_at = ingested_at "
+        "WHERE analyzed_at IS NULL AND description IS NOT NULL AND fit_score IS NOT NULL"
+    )
 
 
 def init(conn: sqlite3.Connection | None = None) -> sqlite3.Connection:

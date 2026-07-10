@@ -12,6 +12,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import Callable
 
+from jobpilot import db
 from jobpilot.config import load_profile, load_scoring_weights
 from jobpilot.llm import ClaudeCLI, QuotaExhausted
 from jobpilot.score import (
@@ -29,6 +30,7 @@ from jobpilot.score.jd_fetcher import JDFetcher
 class ScoreStats:
     scored: int = 0
     excluded: int = 0
+    reused: int = 0  # scored from a stored analysis, no LLM call
     jd_fetched: int = 0
     jd_missing: int = 0
     cli_calls: int = 0
@@ -50,13 +52,42 @@ def select_jobs(conn: sqlite3.Connection, rescore_all: bool, track: str | None, 
     ).fetchall()
 
 
-def _persist(conn: sqlite3.Connection, job: dict, analysis: dict, profile: dict, weights: dict) -> None:
+def stored_analysis(conn: sqlite3.Connection, job: dict) -> dict | None:
+    """Rebuild a previous LLM analysis from the DB, or None if never analyzed.
+
+    Requirements are a property of the job description, not of the user's skills
+    or weights. Re-scoring must therefore never re-ask the model.
+    """
+    if not job.get("analyzed_at"):
+        return None
+
+    rows = conn.execute(
+        "SELECT kind, text, category FROM requirements WHERE job_id = ?", (job["id"],)
+    ).fetchall()
+    analysis: dict = {"must_have": [], "nice_to_have": [], "disqualifiers": []}
+    for r in rows:
+        key = "disqualifiers" if r["kind"] == "disqualifier" else r["kind"]
+        analysis.setdefault(key, []).append({"text": r["text"], "category": r["category"]})
+
+    analysis["seniority_level"] = job.get("seniority_level")
+    analysis["years_experience_required"] = job.get("years_experience")
+    analysis["sponsorship"] = job.get("sponsorship_status") or "unknown"
+    return analysis
+
+
+def _persist(conn: sqlite3.Connection, job: dict, analysis: dict, profile: dict,
+             weights: dict, store_requirements: bool = True) -> None:
     requirements = {k: analysis.get(k, []) for k in ("must_have", "nice_to_have", "disqualifiers")}
     requirements["years_experience_required"] = analysis.get("years_experience_required")
     requirements["seniority_level"] = analysis.get("seniority_level")
 
-    if job["description"]:
+    if store_requirements and job["description"]:
         requirements_extractor.store(conn, job["id"], requirements)
+        conn.execute(
+            "UPDATE jobs SET seniority_level = ?, years_experience = ?, analyzed_at = ? WHERE id = ?",
+            (requirements["seniority_level"], requirements["years_experience_required"],
+             db.utcnow(), job["id"]),
+        )
 
     fit, reasoning = fit_scorer.score_job(job, requirements, profile, weights)
     conn.execute(
@@ -73,6 +104,7 @@ def run(
     track: str | None = None,
     fetch_jds: bool = True,
     batch_size: int = batch_analyzer.DEFAULT_BATCH_SIZE,
+    reanalyze: bool = False,
     cli: ClaudeCLI | None = None,
     fetcher: JDFetcher | None = None,
     on_progress: Callable[[int, int, str], None] | None = None,
@@ -119,13 +151,26 @@ def run(
         job["track"] = track_router.route(job["title"])
         pending.append(job)
 
-    # Pass 2: LLM analysis, batched. Jobs without JD text need no LLM at all.
-    no_jd = [j for j in pending if not j["description"]]
-    with_jd = [j for j in pending if j["description"]]
+    # Pass 2: LLM analysis, batched. Two classes of job need no LLM at all:
+    # those with no JD text, and those already analyzed (re-score reuses it).
+    no_jd, cached, with_jd = [], [], []
+    for job in pending:
+        if not job["description"]:
+            no_jd.append(job)
+        elif not reanalyze and (analysis := stored_analysis(conn, job)) is not None:
+            cached.append((job, analysis))
+        else:
+            with_jd.append(job)
 
     for job in no_jd:
         job["sponsorship_status"] = job["sponsorship_status"] or "unknown"
         _persist(conn, job, {}, profile, weights)
+        stats.scored += 1
+
+    for job, analysis in cached:
+        job["sponsorship_status"] = job["sponsorship_status"] or analysis.get("sponsorship") or "unknown"
+        _persist(conn, job, analysis, profile, weights, store_requirements=False)
+        stats.reused += 1
         stats.scored += 1
 
     try:

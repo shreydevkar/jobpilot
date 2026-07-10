@@ -136,9 +136,14 @@ def score(
     limit: int = typer.Option(50, help="Max jobs per run — keeps claude CLI usage within the §10.1 throttle"),
     no_fetch: bool = typer.Option(False, "--no-fetch", help="Skip fetching missing job descriptions"),
     batch_size: int = typer.Option(0, help="JDs packed per claude CLI call (0 = module default)"),
+    reanalyze: bool = typer.Option(False, "--reanalyze", help="Re-ask the model even for already-analyzed jobs (costs quota)"),
     quiet: bool = typer.Option(False, "--quiet", help="Suppress per-job progress lines"),
 ) -> None:
-    """Fetch JDs, classify sponsorship, extract requirements, compute fit scores."""
+    """Fetch JDs, classify sponsorship, extract requirements, compute fit scores.
+
+    Re-scoring reuses stored requirements: changing skills or weights costs zero
+    CLI calls. Pass --reanalyze only when the extraction prompts themselves change.
+    """
     from jobpilot import db
     from jobpilot.score import batch_analyzer, pipeline
 
@@ -156,11 +161,13 @@ def score(
         track=track,
         fetch_jds=not no_fetch,
         batch_size=batch_size,
+        reanalyze=reanalyze,
         on_progress=None if quiet else progress,
     )
     conn.close()
     console.print(
-        f"[green]scored {stats.scored}[/] | excluded {stats.excluded} (no LLM) | "
+        f"[green]scored {stats.scored}[/] | excluded {stats.excluded} | "
+        f"reused stored analysis {stats.reused} | "
         f"JDs fetched {stats.jd_fetched}, missing {stats.jd_missing} | "
         f"claude CLI calls {stats.cli_calls}"
     )

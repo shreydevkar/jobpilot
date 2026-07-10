@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     fit_reasoning      TEXT,                          -- explanation of score
     deadline           TEXT,                          -- ISO8601, when the JD states one
     dismissed          INTEGER DEFAULT 0,             -- 0/1, soft-hide from lists
+    seniority_level    TEXT,                          -- extracted from the JD
+    years_experience   INTEGER,                       -- extracted from the JD
+    analyzed_at        TEXT,                          -- when the LLM last read this JD
     UNIQUE(source, external_id)
 );
 
