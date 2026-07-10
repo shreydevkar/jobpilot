@@ -80,14 +80,14 @@ def _requirement_present(req_text: str, resume_terms: set[str]) -> bool:
     appear. Otherwise fall back to a majority overlap of its meaningful words,
     which keeps a single incidental word ("experience") from scoring a match.
     """
-    from jobpilot.tailor.quality_check import _TECH_TOKENS
+    from jobpilot.tailor.quality_check import TECH_TOKENS
 
     tokens = [_normalize(t) for t in _WORD_RE.findall(req_text) if len(t) > 1]
     interesting = [t for t in tokens if t not in _STOPWORDS]
     if not interesting:
         return False
 
-    tech = [t for t in interesting if t in _TECH_TOKENS or _normalize(t) in _TECH_TOKENS]
+    tech = [t for t in interesting if t in TECH_TOKENS or _normalize(t) in TECH_TOKENS]
     if tech:
         # "Python or Go" is satisfied by either; "Python and SQL" needs both.
         alternation = bool(re.search(r"\bor\b|/", req_text, re.IGNORECASE))

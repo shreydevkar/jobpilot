@@ -24,8 +24,9 @@ MAX_LENGTH_RATIO = 1.25
 MIN_LENGTH_RATIO = 0.75
 
 # Known technology tokens; anything here appearing only in the rewrite is a
-# fabrication regardless of how English-looking it is.
-_TECH_TOKENS = {
+# fabrication regardless of how English-looking it is. Shared with
+# tailor/answers.py, which applies the same test to open-ended answers.
+TECH_TOKENS = {
     "python", "java", "javascript", "typescript", "c", "c++", "cpp", "go", "golang",
     "rust", "ruby", "scala", "kotlin", "swift", "php", "r", "matlab", "sql", "nosql",
     "react", "vue", "angular", "node", "django", "flask", "fastapi", "spring",
@@ -37,11 +38,20 @@ _TECH_TOKENS = {
     "excel", "vba", "tableau", "powerbi", "bloomberg", "capiq",
 }
 
+# Month names must end at a word boundary: a bare `(?:mar)[a-z]*` also swallows
+# "market" and "decision", which then read as dates the rewrite must preserve.
+# "may" is a common verb, so it only counts as a month when a day/year follows it.
+_MONTH = (
+    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|jun(?:e)?|jul(?:y)?"
+    r"|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+)
 _DATE_RE = re.compile(
-    r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d{0,4}\b|\b(?:19|20)\d{2}\b",
+    rf"\b(?:{_MONTH})\b\.?(?:\s*\d{{1,4}}\b)?"
+    rf"|\bmay\b\.?\s*\d{{1,4}}\b"
+    rf"|\b(?:19|20)\d{{2}}\b",
     re.IGNORECASE,
 )
-_NUMBER_RE = re.compile(r"\b\d[\d,.]*%?\b|\$\d[\d,.]*[kmb]?\b", re.IGNORECASE)
+NUMBER_RE = re.compile(r"\b\d[\d,.]*%?\b|\$\d[\d,.]*[kmb]?\b", re.IGNORECASE)
 _MARKDOWN_RE = re.compile(r"[*_`#]|^\s*[-•]\s|\[.*?\]\(.*?\)", re.MULTILINE)
 _WORD_RE = re.compile(r"[a-z0-9][a-z0-9+#.\-]*", re.IGNORECASE)
 
@@ -60,7 +70,11 @@ def _tokens(text: str) -> set[str]:
 
 
 def _tech_tokens(text: str) -> set[str]:
-    return {t for t in _tokens(text) if t in _TECH_TOKENS}
+    return {t for t in _tokens(text) if t in TECH_TOKENS}
+
+
+def _dates(text: str) -> set[str]:
+    return {" ".join(m.lower().rstrip(".").split()) for m in _DATE_RE.findall(text)}
 
 
 def check_bullet(original: str, rewritten: str) -> CheckResult:
@@ -75,7 +89,7 @@ def check_bullet(original: str, rewritten: str) -> CheckResult:
         reasons.append(f"fabricated skills: {', '.join(sorted(invented))}")
 
     # 1b. Fabrication: new numbers/metrics.
-    new_numbers = set(_NUMBER_RE.findall(rewritten)) - set(_NUMBER_RE.findall(original))
+    new_numbers = set(NUMBER_RE.findall(rewritten)) - set(NUMBER_RE.findall(original))
     if new_numbers:
         reasons.append(f"fabricated metrics: {', '.join(sorted(new_numbers))}")
 
@@ -88,7 +102,7 @@ def check_bullet(original: str, rewritten: str) -> CheckResult:
             reasons.append(f"length ratio {ratio:.2f} outside [{MIN_LENGTH_RATIO}, {MAX_LENGTH_RATIO}]")
 
     # 3. Dates preserved.
-    dropped_dates = set(_DATE_RE.findall(original)) - set(_DATE_RE.findall(rewritten))
+    dropped_dates = _dates(original) - _dates(rewritten)
     if dropped_dates:
         reasons.append(f"dropped dates: {', '.join(sorted(dropped_dates))}")
 

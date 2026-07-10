@@ -31,6 +31,49 @@ def test_rejects_dropped_date():
     assert any("dropped dates" in r.lower() for r in result.reasons)
 
 
+def test_month_prefixed_words_are_not_dates():
+    """`market`, `decision`, `novel` etc. start with month abbreviations but are not dates.
+
+    Rewording them away must not trip the date-preservation check.
+    """
+    for word, replacement in [
+        ("market", "sector"),           # mar
+        ("marketplace", "platform"),    # mar
+        ("decision", "choice"),         # dec
+        ("novel", "new"),               # nov
+        ("augmented", "extended"),      # aug
+        ("octopus", "network"),         # oct
+        ("junior", "entry-level"),      # jun
+        ("aprons", "uniforms"),         # apr
+    ]:
+        original = f"Drove {word} analysis for 12 clients using Python and SQL every week"
+        rewritten = f"Drove {replacement} analysis for 12 clients using Python and SQL every week"
+        result = qc.check_bullet(original, rewritten)
+        assert result.ok, f"{word!r} misread as a date: {result.reasons}"
+
+
+def test_real_months_are_still_dates():
+    """The check must keep catching genuinely dropped months and years."""
+    for month in ["Jul 2025", "July 2025", "Dec", "September", "Sept 2024", "May 2025"]:
+        original = f"Shipped the pricing model in {month} for 12 enterprise clients"
+        rewritten = "Shipped the pricing model for 12 enterprise clients overall"
+        result = qc.check_bullet(original, rewritten)
+        assert not result.ok, f"dropped {month!r} went undetected"
+        assert any("dropped dates" in r.lower() for r in result.reasons)
+
+
+def test_bare_may_is_a_verb_not_a_month():
+    original = "Built forecasts that may reduce processing time by 40% for 12 clients"
+    rewritten = "Built forecasts reducing processing time by 40% for 12 clients overall"
+    assert qc.check_bullet(original, rewritten).ok
+
+
+def test_date_comparison_ignores_whitespace_and_case():
+    original = "Interned at Centrum in Jul 2025 building models for 12 clients"
+    rewritten = "Interned at Centrum in JUL  2025 building financial models for clients"
+    assert qc.check_bullet(original, rewritten).ok
+
+
 def test_rejects_length_drift():
     assert not qc.check_bullet(ORIGINAL, "Built a Python service").ok           # too short
     long = ORIGINAL + " " + " ".join(["extra"] * 20)
