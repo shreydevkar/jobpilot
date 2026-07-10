@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from docx import Document
 
-from conftest import fast_cli
+from conftest import echo_bullets, fast_cli
 
 from jobpilot.score import fit_scorer
 from jobpilot.tailor import bullet_rewriter, resume_builder, strength_score
@@ -99,16 +99,15 @@ def test_strength_score_counts_leadership_bullets():
     assert with_leadership != strength_score.quantification(stripped)
 
 
-def test_tailor_covers_leadership_section():
-    """Every bullet in all three sections gets a rewrite attempt."""
-    def echo(prompt, tier):
-        return prompt.split("Original bullet:")[1].split("OUTPUT FORMAT")[0].strip()
-
+@pytest.mark.parametrize("batch", [True, False])
+def test_tailor_covers_leadership_section(batch):
+    """Every bullet in all three sections gets a rewrite attempt, batched or not."""
     # 20 bullets > the 10/min throttle, so use a fake clock or this really sleeps.
     _, results = bullet_rewriter.tailor_resume(
         REAL_RESUME, JOB,
         {"must_have": [], "nice_to_have": [], "disqualifiers": []},
-        fast_cli(echo),
+        fast_cli(echo_bullets),
+        batch=batch,
     )
     ids = {r.bullet_id for r in results}
     assert "centrum-1" in ids and "gridos-1" in ids

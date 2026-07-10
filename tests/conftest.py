@@ -1,7 +1,25 @@
+import json
+import re
+
 import pytest
 
 from jobpilot import db
 from jobpilot.llm import ClaudeCLI
+
+_BATCH_BULLET_RE = re.compile(r'<<<BULLET id="([^"]+)">>>\s*\n(.*?)\n\s*<<<END id="\1">>>', re.S)
+
+
+def echo_bullets(prompt: str, tier: str = "default") -> str:
+    """A fake runner that returns each bullet unchanged.
+
+    Speaks both prompt shapes — the batch JSON array and the single-bullet line —
+    so a test asserts on rewrite *coverage* without depending on which one
+    bullet_rewriter chose. An unchanged bullet always passes quality_check.
+    """
+    if "<<<BULLET" in prompt:
+        return json.dumps([{"id": bid, "text": text.strip()}
+                           for bid, text in _BATCH_BULLET_RE.findall(prompt)])
+    return prompt.split("Original bullet:")[1].split("OUTPUT FORMAT")[0].strip()
 
 
 @pytest.fixture

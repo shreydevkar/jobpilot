@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from docx import Document
 
+from conftest import echo_bullets
+
 from jobpilot.llm import ClaudeCLI
 from jobpilot.tailor import bullet_rewriter, pipeline, resume_builder
 
@@ -142,12 +144,15 @@ def test_bullet_order_is_stable_when_relevance_ties():
     assert [b["id"] for b in entries[0]["bullets"]] == ["gridos-1", "gridos-2"]
 
 
-def test_tailor_prompt_carries_injection_delimiters():
-    seen = {}
+@pytest.mark.parametrize("batch", [True, False])
+def test_tailor_prompt_carries_injection_delimiters(batch):
+    """Both prompt shapes must fence the untrusted JD (§11)."""
+    seen = []
 
     def runner(prompt, tier):
-        seen.setdefault("prompts", []).append(prompt)
-        return prompt.split("Original bullet:")[1].split("Return only")[0].strip()
+        seen.append(prompt)
+        return echo_bullets(prompt, tier)
 
-    bullet_rewriter.tailor_resume(RESUME, JOB, REQS, ClaudeCLI(runner=runner))
-    assert all("<<<JD_START>>>" in p for p in seen["prompts"])
+    bullet_rewriter.tailor_resume(RESUME, JOB, REQS, ClaudeCLI(runner=runner), batch=batch)
+    assert seen
+    assert all("<<<JD_START>>>" in p and "<<<JD_END>>>" in p for p in seen)

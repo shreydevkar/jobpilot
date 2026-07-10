@@ -8,13 +8,20 @@ Two safety properties, both enforced here rather than trusted to the prompt:
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
-from jobpilot.llm import ClaudeCLI, render_prompt
+from jobpilot.llm import ClaudeCLI, ClaudeCLIError, render_prompt
 from jobpilot.tailor import quality_check
 
 MAX_JD_SUMMARY_CHARS = 2_500
+
+# One call per bullet costs ~25 calls per tailor against a 200/hour ceiling
+# (§10.1), which caps the whole tool at ~8 jobs/hour. Bullets in a resume all
+# share one JD summary, so they batch cleanly. Chunked because a 40-bullet
+# prompt invites truncated JSON.
+BULLET_BATCH_SIZE = 12
 
 _FENCE_RE = re.compile(r"^```[a-z]*\s*|\s*```$", re.MULTILINE)
 _LEAD_BULLET_RE = re.compile(r"^\s*[-•*]\s+")
@@ -83,10 +90,58 @@ def relevance(bullet: dict, requirements: dict | None) -> int:
     return sum(1 for tag in bullet.get("tags", []) if tag.lower() in blob)
 
 
-def rewrite_bullet(bullet: dict, summary: str, cli: ClaudeCLI, job_id: int | None = None) -> BulletResult:
+def _chunks(items: list, size: int):
+    for i in range(0, len(items), size):
+        yield items[i:i + size]
+
+
+def batch_candidates(bullets: list[dict], summary: str, cli: ClaudeCLI) -> dict[str, str]:
+    """Rewrite many bullets per CLI call. Returns {bullet_id: candidate text}.
+
+    Every returned candidate still passes through quality_check individually —
+    batching changes the call count, never the safety properties. An id missing
+    from the result simply falls back to its own single-bullet call.
+
+    QuotaExhausted deliberately propagates: §10.1 says abort the batch, don't
+    quietly degrade to 24 more calls.
+    """
+    out: dict[str, str] = {}
+    payload = [{"id": b["id"], "text": b["text"]} for b in bullets if b.get("id")]
+
+    for chunk in _chunks(payload, BULLET_BATCH_SIZE):
+        prompt = render_prompt("tailor_bullets_batch", jd_summary=summary, bullets=chunk)
+        try:
+            data = cli.ask_json(prompt, tier="default")
+        except (json.JSONDecodeError, ClaudeCLIError):
+            continue  # this chunk falls back to per-bullet calls
+        if not isinstance(data, list):
+            continue
+        wanted = {b["id"] for b in chunk}
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            bid, text = item.get("id"), item.get("text")
+            # Ignore ids we never asked for: a model that invents one has
+            # probably also blended bullets together.
+            if isinstance(bid, str) and isinstance(text, str) and bid in wanted:
+                out[bid] = text
+    return out
+
+
+def rewrite_bullet(
+    bullet: dict,
+    summary: str,
+    cli: ClaudeCLI,
+    job_id: int | None = None,
+    candidate: str | None = None,
+) -> BulletResult:
+    """Gate one bullet. `candidate` short-circuits the CLI call when a batch
+    already produced a rewrite for this bullet."""
     original = bullet["text"]
-    prompt = render_prompt("tailor_bullet", jd_summary=summary, original_bullet=original)
-    candidate = extract_bullet(cli.ask(prompt, tier="default"), original)
+    if candidate is None:
+        prompt = render_prompt("tailor_bullet", jd_summary=summary, original_bullet=original)
+        candidate = cli.ask(prompt, tier="default")
+    candidate = extract_bullet(candidate, original)
 
     result = quality_check.check_bullet(original, candidate)
     if not result.ok:
@@ -101,6 +156,7 @@ def tailor_section(
     requirements: dict | None,
     cli: ClaudeCLI,
     job_id: int | None = None,
+    candidates: dict[str, str] | None = None,
 ) -> tuple[list[dict], list[BulletResult]]:
     """Rewrite each entry's bullets and sort bullets by JD relevance.
 
@@ -108,13 +164,15 @@ def tailor_section(
     Only bullets *within* an entry are reordered, most JD-relevant first (§14.3
     'relevance ordering' is what the strength score rewards).
     """
+    candidates = candidates or {}
     out_entries: list[dict] = []
     results: list[BulletResult] = []
 
     for entry in entries:
         tailored_bullets = []
         for bullet in entry.get("bullets", []):
-            res = rewrite_bullet(bullet, summary, cli, job_id)
+            res = rewrite_bullet(bullet, summary, cli, job_id,
+                                 candidate=candidates.get(bullet.get("id", "")))
             results.append(res)
             tailored_bullets.append({**bullet, "text": res.final,
                                      "_relevance": relevance(bullet, requirements)})
@@ -127,16 +185,33 @@ def tailor_section(
     return out_entries, results
 
 
-def tailor_resume(resume: dict, job: dict, requirements: dict | None, cli: ClaudeCLI) -> tuple[dict, list[BulletResult]]:
+def _all_bullets(resume: dict, sections: tuple[str, ...]) -> list[dict]:
+    return [b for section in sections for entry in resume.get(section) or []
+            for b in entry.get("bullets", [])]
+
+
+def tailor_resume(
+    resume: dict,
+    job: dict,
+    requirements: dict | None,
+    cli: ClaudeCLI,
+    batch: bool = True,
+) -> tuple[dict, list[BulletResult]]:
     from jobpilot.tailor.resume_builder import BULLET_SECTIONS
 
     summary = jd_summary(job, requirements)
     tailored = dict(resume)
     all_results: list[BulletResult] = []
 
+    # One pass over every bullet in the resume, then gate them individually.
+    candidates: dict[str, str] = {}
+    if batch:
+        candidates = batch_candidates(_all_bullets(resume, BULLET_SECTIONS), summary, cli)
+
     for section in BULLET_SECTIONS:
         if resume.get(section):
-            entries, results = tailor_section(resume[section], summary, requirements, cli, job.get("id"))
+            entries, results = tailor_section(resume[section], summary, requirements, cli,
+                                              job.get("id"), candidates)
             tailored[section] = entries
             all_results.extend(results)
 
