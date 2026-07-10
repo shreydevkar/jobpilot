@@ -12,6 +12,37 @@ visa:
   requires_sponsorship: true
   work_auth_notes: "CS is STEM-designated. Eligible for 12mo OPT + 24mo STEM extension."
 
+# Answers to the dropdowns on nearly every application form. A field is filled
+# ONLY when the value below exactly matches an option the form offers; otherwise
+# it is left blank and reported. Every value here is null by default: JobPilot
+# does not answer questions about you that you have not answered yourself.
+application_answers:
+  requires_sponsorship: null        # "Yes" | "No"
+  authorized_to_work_us: null       # "Yes" | "No"
+  open_to_in_person: null           # "Yes" | "No"
+  open_to_relocation: null          # "Yes" | "No"
+  interviewed_before: null          # "Yes" | "No"
+  interviewed_recently: null        # "Yes" | "No"
+  ai_policy_understood: null        # "Yes" — only if you have read the employer's AI policy
+
+# Voluntary self-identification. Confidential; excluded from hiring decisions.
+# Declining is always a complete, lawful answer. Exact Greenhouse options:
+#   gender:             Male | Female | Decline To Self Identify
+#   hispanic_ethnicity: Yes | No | Decline To Self Identify
+#   race_ethnicity:     Asian | White | Black or African American | ... | Decline To Self Identify
+#   veteran_status:     I am not a protected veteran
+#                     | I identify as one or more of the classifications of a protected veteran
+#                     | I don't wish to answer
+#   disability_status:  Yes, I have a disability, or have had one in the past
+#                     | No, I do not have a disability and have not had one in the past
+#                     | I do not want to answer
+eeo:
+  gender: null
+  hispanic_ethnicity: null
+  race_ethnicity: null
+  veteran_status: null
+  disability_status: null
+
 graduation:
   school: Your University
   degree: BA Computer Science

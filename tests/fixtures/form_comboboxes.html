@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+<body>
+  <h1>Apply</h1>
+  <!-- Mimics job-boards.greenhouse.io: no native <select>. Each dropdown is an
+       input[role=combobox] labelled by aria-labelledby, whose div.select__option
+       nodes exist only while the menu is open. -->
+  <form id="application_form" onsubmit="window.__submitted = true; return false;">
+
+    <div class="field">
+      <span id="q_visa-label">Do you require visa sponsorship? *</span>
+      <div class="select__control"><div class="select__value-container">
+        <input class="select__input" id="q_visa" role="combobox" type="text"
+               aria-labelledby="q_visa-label" data-options="Yes|No">
+      </div></div>
+    </div>
+
+    <div class="field">
+      <span id="q_relo-label">Are you open to relocation for this role? *</span>
+      <div class="select__control"><div class="select__value-container">
+        <input class="select__input" id="q_relo" role="combobox" type="text"
+               aria-labelledby="q_relo-label" data-options="Yes|No">
+      </div></div>
+    </div>
+
+    <div class="field">
+      <span id="gender-label">Gender</span>
+      <div class="select__control"><div class="select__value-container">
+        <input class="select__input" id="gender" role="combobox" type="text"
+               aria-labelledby="gender-label" data-options="Male|Female|Decline To Self Identify">
+      </div></div>
+    </div>
+
+    <div class="field">
+      <span id="hispanic_ethnicity-label">Are you Hispanic/Latino?</span>
+      <div class="select__control"><div class="select__value-container">
+        <input class="select__input" id="hispanic_ethnicity" role="combobox" type="text"
+               aria-labelledby="hispanic_ethnicity-label" data-options="Yes|No|Decline To Self Identify">
+      </div></div>
+    </div>
+
+    <!-- Like the real form: appears only once Hispanic/Latino is answered. -->
+    <div id="race_slot"></div>
+
+    <div class="field">
+      <span id="veteran_status-label">Veteran Status</span>
+      <div class="select__control"><div class="select__value-container">
+        <input class="select__input" id="veteran_status" role="combobox" type="text"
+               aria-labelledby="veteran_status-label"
+               data-options="I am not a protected veteran|I don't wish to answer">
+      </div></div>
+    </div>
+
+    <div class="field">
+      <span id="q_unknown-label">What is your favourite programming language?</span>
+      <div class="select__control"><div class="select__value-container">
+        <input class="select__input" id="q_unknown" role="combobox" type="text"
+               aria-labelledby="q_unknown-label" data-options="Python|Java">
+      </div></div>
+    </div>
+
+    <button type="submit" id="submit_app">Submit Application</button>
+  </form>
+
+  <script>
+    let openMenu = null;
+    function closeMenu() { if (openMenu) { openMenu.remove(); openMenu = null; } }
+
+    function revealRace() {
+      if (document.getElementById('race')) return;
+      const slot = document.getElementById('race_slot');
+      slot.innerHTML =
+        '<div class="field"><span id="race-label">Please identify your race</span>' +
+        '<div class="select__control"><div class="select__value-container">' +
+        '<input class="select__input" id="race" role="combobox" type="text"' +
+        ' aria-labelledby="race-label" data-options="Asian|White|Decline To Self Identify">' +
+        '</div></div></div>';
+      wire(document.getElementById('race'));
+    }
+
+    function wire(input) {
+      const container = input.closest('.select__value-container');
+      const placeholder = document.createElement('span');
+      placeholder.className = 'select__placeholder';
+      placeholder.textContent = 'Select...';
+      container.appendChild(placeholder);
+
+      input.addEventListener('click', function () {
+        closeMenu();
+        const menu = document.createElement('div');
+        menu.className = 'select__menu';
+        input.getAttribute('data-options').split('|').forEach(function (label) {
+          const opt = document.createElement('div');
+          opt.className = 'select__option';
+          opt.textContent = label;
+          opt.addEventListener('click', function () {
+            let chosen = container.querySelector('.select__single-value');
+            if (!chosen) {
+              chosen = document.createElement('span');
+              chosen.className = 'select__single-value';
+              container.appendChild(chosen);
+            }
+            chosen.textContent = label;
+            placeholder.remove();
+            closeMenu();
+            if (input.id === 'hispanic_ethnicity') setTimeout(revealRace, 50);
+          });
+          menu.appendChild(opt);
+        });
+        input.closest('.select__control').appendChild(menu);
+        openMenu = menu;
+      });
+    }
+
+    document.querySelectorAll('input.select__input').forEach(wire);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeMenu();
+    });
+  </script>
+</body>
+</html>

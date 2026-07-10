@@ -14,6 +14,7 @@ from pathlib import Path
 
 from jobpilot import db
 from jobpilot.apply import ats_detector, questions
+from jobpilot.apply import dropdowns as dropdown_filler
 from jobpilot.apply.form_fillers import FillReport, get_filler
 from jobpilot.apply.form_fillers.base import FILL_TIMEOUT_MS
 from jobpilot.config import load_voice
@@ -210,6 +211,11 @@ def prefill_page(
     _await_form(page)
 
     report = filler.fill(page, profile, ctx.resume_path, ctx.cover_letter, scan_unhandled=False)
+
+    # Sponsorship, relocation, EEO. Answers come from profile.yaml or not at all.
+    dropdowns = dropdown_filler.fill_all(page, profile)
+    report.answered.extend(dropdowns.answered)
+    report.skipped.extend(dropdowns.skipped)
 
     filled, drafted = answer_open_questions(page, ctx, report, cli=cli, on_progress=on_progress)
     if drafted:
