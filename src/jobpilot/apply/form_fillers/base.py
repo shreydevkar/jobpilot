@@ -9,6 +9,7 @@ Rules, in order of importance:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,6 +19,17 @@ FORBIDDEN_CLICK_PATTERNS = ("submit", "apply now", "send application", "finish")
 
 FILL_TIMEOUT_MS = 2_000
 
+# A React form re-renders after hydration and silently discards a value written
+# too early, so every write is read back. Retries re-query: hydration detaches
+# the old element handles.
+FILL_ATTEMPTS = 5
+SETTLE_MS = 400
+# Verifying the instant after writing proves nothing: the re-render lands later.
+# Every apparent success is re-checked once the page has had a moment.
+VERIFY_SETTLE_MS = 250
+
+_NON_ALNUM = re.compile(r"\W+")
+
 
 @dataclass
 class FillReport:
@@ -25,10 +37,14 @@ class FillReport:
     filled: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     uploaded: list[str] = field(default_factory=list)
+    answered: list[str] = field(default_factory=list)
+    unverified: list[str] = field(default_factory=list)
+    answers_path: Path | None = None
+    promoted: list[str] = field(default_factory=list)
 
     @property
     def needs_attention(self) -> bool:
-        return bool(self.skipped)
+        return bool(self.skipped or self.unverified)
 
 
 class FormFiller:
@@ -55,7 +71,9 @@ class FormFiller:
         }
 
     def fill(self, page, profile: dict, resume_path: Path | None = None,
-             cover_letter: str | None = None) -> FillReport:
+             cover_letter: str | None = None, scan_unhandled: bool = True) -> FillReport:
+        """Set scan_unhandled=False when the caller will fill open-ended answers
+        afterwards and wants to scan for leftovers once, at the end."""
         report = FillReport(ats=self.ats)
         values = self.values(profile)
 
@@ -81,7 +99,8 @@ class FormFiller:
             else:
                 report.skipped.append("cover_letter (field not found)")
 
-        report.skipped.extend(self.unhandled_questions(page))
+        if scan_unhandled:
+            report.skipped.extend(self.unhandled_questions(page))
         return report
 
     def unhandled_questions(self, page) -> list[str]:
@@ -120,29 +139,100 @@ def _url(value: str | None) -> str:
     return value if value.startswith("http") else f"https://{value}"
 
 
-def _try_fill(page, selectors: tuple[str, ...], value: str) -> bool:
+def _query(page, selector: str):
+    try:
+        return page.query_selector(selector)
+    except Exception:
+        return None
+
+
+def _read_value(page, selectors: tuple[str, ...]) -> str | None:
     for selector in selectors:
+        element = _query(page, selector)
+        if element is None:
+            continue
         try:
-            element = page.query_selector(selector)
+            return element.input_value() or ""
+        except Exception:  # handle detached by a re-render
+            continue
+    return None
+
+
+def _same(actual: str, expected: str) -> bool:
+    """Did our value land? Widgets reformat as they please (a phone field turns
+    '+1-555-555-0123' into '+15555550123'), so compare on alphanumerics."""
+    if not actual.strip():
+        return False
+    a, e = _NON_ALNUM.sub("", actual).lower(), _NON_ALNUM.sub("", expected).lower()
+    return a == e or e in a or a in e
+
+
+def _try_fill(page, selectors: tuple[str, ...], value: str) -> bool:
+    """Fill, then VERIFY the value survived.
+
+    A fill that didn't raise is not a fill that stuck: job-boards.greenhouse.io
+    attaches its inputs ~45ms after domcontentloaded and hydrates ~500ms later,
+    discarding anything written in between. Reporting that write as 'filled' is
+    how a form reaches the human looking done while being empty.
+    """
+    for _ in range(FILL_ATTEMPTS):
+        for selector in selectors:
+            element = _query(page, selector)
             if element is None:
                 continue
-            element.fill(value, timeout=FILL_TIMEOUT_MS)
-            return True
+            try:
+                element.fill(value, timeout=FILL_TIMEOUT_MS)
+            except Exception:
+                continue
+
+        current = _read_value(page, selectors)
+        if current is None:
+            return False  # no such field on this form; not an error
+        if _same(current, value):
+            # Confirm it survives the re-render before believing it.
+            page.wait_for_timeout(VERIFY_SETTLE_MS)
+            settled = _read_value(page, selectors)
+            if settled is not None and _same(settled, value):
+                return True
+        page.wait_for_timeout(SETTLE_MS)
+
+    return False
+
+
+def _upload_landed(page, selectors: tuple[str, ...], filename: str) -> bool:
+    for selector in selectors:
+        element = _query(page, selector)
+        if element is None:
+            continue
+        try:
+            if element.evaluate("e => e.files.length") > 0:
+                return True
         except Exception:
             continue
-    return False
+    # Greenhouse replaces the file input with a filename chip once it accepts.
+    try:
+        return filename in page.inner_text("body")
+    except Exception:
+        return False
 
 
 def _try_upload(page, selectors: tuple[str, ...], path: Path) -> bool:
     if not path.exists():
         return False
-    for selector in selectors:
-        try:
-            element = page.query_selector(selector)
+    for _ in range(FILL_ATTEMPTS):
+        for selector in selectors:
+            element = _query(page, selector)
             if element is None:
                 continue
-            element.set_input_files(str(path), timeout=FILL_TIMEOUT_MS)
-            return True
-        except Exception:
-            continue
+            try:
+                element.set_input_files(str(path), timeout=FILL_TIMEOUT_MS)
+            except Exception:
+                continue
+
+        if _upload_landed(page, selectors, path.name):
+            page.wait_for_timeout(VERIFY_SETTLE_MS)
+            if _upload_landed(page, selectors, path.name):
+                return True
+        page.wait_for_timeout(SETTLE_MS)
+
     return False

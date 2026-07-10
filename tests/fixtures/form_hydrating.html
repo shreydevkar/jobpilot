@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<body>
+  <h1>Apply</h1>
+  <!-- Reproduces job-boards.greenhouse.io: inputs exist immediately, then a
+       late "hydration" pass blanks anything written before it runs. A fill that
+       does not verify + retry will silently lose its value here. -->
+  <form id="application_form" onsubmit="window.__submitted = true; return false;">
+    <label for="first_name">First Name *</label>
+    <input type="text" id="first_name" required>
+
+    <label for="last_name">Last Name *</label>
+    <input type="text" id="last_name" required>
+
+    <label for="email">Email *</label>
+    <input type="email" id="email" required>
+
+    <label for="phone">Phone</label>
+    <input type="tel" id="phone">
+
+    <label for="resume">Resume *</label>
+    <input type="file" id="resume">
+
+    <button type="submit" id="submit_app">Submit Application</button>
+  </form>
+
+  <script>
+    window.__hydrated = false;
+    setTimeout(function () {
+      // React would re-render from its own (empty) state.
+      ['first_name', 'last_name', 'email'].forEach(function (id) {
+        document.getElementById(id).value = '';
+      });
+      var f = document.getElementById('resume');
+      var fresh = f.cloneNode(true);          // detaches any handle we captured
+      f.parentNode.replaceChild(fresh, f);
+      window.__hydrated = true;
+    }, 300);
+
+    // The phone widget reformats rather than clearing, like intl-tel-input.
+    document.getElementById('phone').addEventListener('input', function (e) {
+      e.target.value = e.target.value.replace(/[^\d+]/g, '');
+    });
+  </script>
+</body>
+</html>
