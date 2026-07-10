@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% block title %}{{ job.company }} — {{ job.title }}{% endblock %}
+
+{% block content %}
+<a href="/jobs" class="mb-4 inline-block text-sm text-slate-500 hover:text-slate-900">← Back to jobs</a>
+
+<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight text-slate-900">{{ job.title }}</h1>
+    <p class="mt-1 text-slate-600">
+      {{ job.company }}
+      {% if job.location %}<span class="text-slate-400">·</span> {{ job.location }}{% endif %}
+      {% if job.posted_at %}<span class="text-slate-400">·</span> posted {{ job.posted_at }}{% endif %}
+    </p>
+    <div class="mt-3 flex items-center gap-2">
+      {% with status = job.sponsorship_status %}{% include 'partials/status_pill.html' %}{% endwith %}
+      <span class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium uppercase text-slate-600">{{ job.track or '—' }}</span>
+      <a href="{{ job.url }}" target="_blank" rel="noopener noreferrer"
+         class="text-xs font-medium text-indigo-600 hover:text-indigo-800">Open posting ↗</a>
+    </div>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <button hx-post="/actions/tailor/{{ job.id }}" hx-target="#toasts" hx-swap="beforeend"
+            class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+      Tailor resume
+    </button>
+    {% if application and application.resume_path %}
+      <a href="/actions/download/{{ job.id }}"
+         class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
+        Download docx
+      </a>
+    {% endif %}
+    <button hx-post="/actions/prefill/{{ job.id }}" hx-target="#toasts" hx-swap="beforeend"
+            class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
+      Prefill application
+    </button>
+    <button hx-post="/actions/mark_applied/{{ job.id }}" hx-target="#toasts" hx-swap="beforeend"
+            class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
+      Mark applied
+    </button>
+    <button hx-post="/actions/dismiss/{{ job.id }}" hx-target="#toasts" hx-swap="beforeend"
+            class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-400 hover:bg-slate-50">
+      Dismiss
+    </button>
+    <span id="task-status-{{ job.id }}" class="text-xs italic text-slate-400"></span>
+  </div>
+</div>
+
+{# §14.5: clipboard hand-off to Claude Code running in a second terminal. #}
+<div class="mb-6 flex items-center gap-2 text-xs">
+  <span class="text-slate-400">Claude Code:</span>
+  <button onclick="copyPrompt(this, 'tailor')"
+          class="rounded border border-slate-300 px-2 py-1 font-medium text-slate-600 hover:bg-slate-50">
+    Copy tailoring prompt
+  </button>
+  <button onclick="copyPrompt(this, 'debug')"
+          class="rounded border border-slate-300 px-2 py-1 font-medium text-slate-600 hover:bg-slate-50">
+    Copy debug prompt
+  </button>
+</div>
+<script>
+  const PROMPTS = {
+    tailor: {{ tailor_prompt | tojson }},
+    debug: {{ debug_prompt | tojson }},
+  };
+  async function copyPrompt(button, kind) {
+    await navigator.clipboard.writeText(PROMPTS[kind]);
+    const original = button.textContent;
+    button.textContent = 'Copied ✓';
+    setTimeout(() => { button.textContent = original; }, 1500);
+  }
+</script>
+
+<div class="grid gap-6 lg:grid-cols-[1fr_360px]">
+  <div class="rounded-lg border border-slate-200 bg-white p-6">
+    <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Job description</h2>
+    {% if job.description %}
+      <div class="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{{ job.description }}</div>
+    {% else %}
+      <p class="text-sm text-slate-400">
+        No description captured — this posting renders its JD in JavaScript.
+        Scored on title and location only.
+        <a href="{{ job.url }}" target="_blank" rel="noopener noreferrer" class="text-indigo-600">Read it on the source site ↗</a>
+      </p>
+    {% endif %}
+  </div>
+
+  <div class="space-y-6">
+    <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Fit breakdown</h2>
+      <div class="mb-4 flex items-baseline gap-2">
+        <span class="text-4xl font-semibold tabular-nums text-slate-900">{{ job.fit_score|score }}</span>
+        <span class="text-sm text-slate-400">/ 100</span>
+      </div>
+      {% if breakdown %}
+        <table class="w-full text-sm">
+          <thead class="text-left text-xs uppercase text-slate-400">
+            <tr><th class="pb-1 font-medium">Dimension</th><th class="pb-1 text-right font-medium">Score</th><th class="pb-1 text-right font-medium">Weight</th><th class="pb-1 text-right font-medium">Contribution</th></tr>
+          </thead>
+          <tbody>
+            {% for row in breakdown %}
+              <tr class="border-t border-slate-100">
+                <td class="py-1.5 text-slate-600">{{ row.name.replace('_', ' ') }}</td>
+                {% if row.excluded %}
+                  <td colspan="3" class="py-1.5 text-right text-xs italic text-slate-400">no signal — excluded</td>
+                {% else %}
+                  <td class="py-1.5 text-right tabular-nums text-slate-700">{{ row.value }}</td>
+                  <td class="py-1.5 text-right tabular-nums text-slate-400">{{ row.weight }}</td>
+                  <td class="py-1.5 text-right tabular-nums font-medium text-slate-900">{{ row.contribution }}</td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+      {% if notes %}
+        <div class="mt-3 space-y-1">
+          {% for note in notes %}
+            <p class="text-xs leading-snug text-slate-500">{{ note }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Application strength</h2>
+        <button hx-post="/actions/screen/{{ job.id }}" hx-target="#toasts" hx-swap="beforeend"
+                class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                title="One claude CLI call: role-play a recruiter's 30-second screen">
+          Run AI screener
+        </button>
+      </div>
+      {% if strength %}
+        <div class="mb-3 flex items-baseline gap-2">
+          <span class="text-3xl font-semibold tabular-nums {{ 'text-rose-600' if strength.capped_by_knockout else 'text-slate-900' }}">
+            {{ strength.score|round|int }}
+          </span>
+          <span class="text-sm text-slate-400">/ 100</span>
+          {% if strength.capped_by_knockout %}
+            <span class="rounded bg-rose-50 px-1.5 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20">
+              capped by knockout
+            </span>
+          {% endif %}
+        </div>
+        {% if strength.gaps %}
+          <div class="text-xs font-medium uppercase tracking-wide text-slate-400">Gaps</div>
+          <ul class="mt-1 space-y-1">
+            {% for gap in strength.gaps %}
+              <li class="flex gap-2 text-sm text-slate-600"><span class="text-rose-400">·</span><span>{{ gap }}</span></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-sm text-emerald-600">No gaps found — this application should screen well.</p>
+        {% endif %}
+      {% else %}
+        <p class="text-sm text-slate-400">
+          Fill in <code class="rounded bg-slate-100 px-1">data/resume_base.json</code> to see how this
+          application would score against an ATS screen.
+        </p>
+      {% endif %}
+    </div>
+
+    <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Requirements</h2>
+      {% set labels = {'must_have': 'Must have', 'nice_to_have': 'Nice to have', 'disqualifier': 'Disqualifiers'} %}
+      {% set any_reqs = requirements.must_have or requirements.nice_to_have or requirements.disqualifier %}
+      {% if any_reqs %}
+        {% for kind, label in labels.items() %}
+          {% if requirements[kind] %}
+            <div class="mb-3 last:mb-0">
+              <div class="mb-1 text-xs font-medium uppercase tracking-wide
+                          {{ 'text-rose-600' if kind == 'disqualifier' else 'text-slate-400' }}">{{ label }}</div>
+              <ul class="space-y-1">
+                {% for req in requirements[kind] %}
+                  <li class="flex gap-2 text-sm text-slate-600">
+                    <span class="text-slate-300">·</span>
+                    <span>{{ req.text }}
+                      {% if req.category %}<span class="ml-1 text-xs text-slate-400">({{ req.category }})</span>{% endif %}
+                    </span>
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <p class="text-sm text-slate-400">No requirements extracted — no JD text available.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{
+  "header": {
+    "name": "Placeholder Person",
+    "contact_line": "Somewhere | placeholder@example.com"
+  },
+  "education": [
+    {"school": "Some University", "degree": "BA Computer Science", "dates": "2024 - 2026"}
+  ],
+  "experience": [
+    {
+      "id": "todo",
+      "company": "Some Company",
+      "title": "Some Title",
+      "dates": "Jul 2025 - Aug 2025",
+      "bullets": [{"id": "todo-1", "text": "TODO: what did you build? Include the metric.", "tags": []}]
+    }
+  ],
+  "skills": {"languages": ["TODO: Python, ..."]}
+}

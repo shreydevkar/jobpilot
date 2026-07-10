@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<body>
+  <form id="application-form" action="/apply" method="post"
+        onsubmit="window.__submitted = true; return false;">
+    <input type="text" name="name" placeholder="Full name" required>
+    <input type="email" name="email" placeholder="Email" required>
+    <input type="tel" name="phone" placeholder="Phone">
+    <input type="text" name="location" placeholder="Current location">
+    <input type="text" name="urls[LinkedIn]" placeholder="LinkedIn URL">
+    <input type="text" name="urls[GitHub]" placeholder="GitHub URL">
+    <input type="file" name="resume">
+    <textarea name="comments" placeholder="Additional information"></textarea>
+    <button type="submit">Submit application</button>
+  </form>
+</body>
+</html>

@@ -1,0 +1,60 @@
+# Copy to config/profile.yaml and fill in. That file is gitignored — it holds PII.
+name: Your Name
+email: you@university.edu
+phone: "+1-555-555-5555"
+location: Boston, MA
+linkedin: linkedin.com/in/your-handle
+github: github.com/your-handle
+portfolio: null
+
+visa:
+  status: F-1
+  requires_sponsorship: true
+  work_auth_notes: "CS is STEM-designated. Eligible for 12mo OPT + 24mo STEM extension."
+
+graduation:
+  school: Your University
+  degree: BA Computer Science
+  date: 2026-12-15
+  status: expected
+
+tracks:
+  - swe
+  - ds
+  - finance
+
+target_titles:
+  swe: [Software Engineer, SWE New Grad, Backend Engineer, Full Stack Engineer]
+  ds:  [Data Scientist, Machine Learning Engineer, Applied Scientist, Data Analyst]
+  finance: [Project Finance Analyst, Quantitative Analyst, Financial Analyst]
+
+# Jobs whose titles match these are dropped before any LLM call.
+exclusions:
+  - "Senior"
+  - "Staff"
+  - "Principal"
+  - "Lead "
+  - "Manager"
+  - "Director"
+
+preferred_locations: [Boston, New York, San Francisco, Seattle, Remote]
+
+# Companies where you have a contact. Used by the "Referral priority" sort.
+referrals:
+  - company: Example Corp
+    contact: Their Name
+    role: Their Title
+    priority: high
+
+# Drives skill_match, the heaviest scoring component. Nesting is free-form:
+# every leaf string is collected, group names are ignored.
+skills:
+  languages:
+    strong: [Python, SQL]
+    working: [Java, JavaScript]
+  libraries:
+    ml_data: [pandas, NumPy, scikit-learn]
+    tools: [Git, Linux]
+  domains:
+    strong: [machine learning]
+    working: [full-stack web development]

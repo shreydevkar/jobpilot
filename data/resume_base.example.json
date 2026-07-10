@@ -1,0 +1,70 @@
+{
+  "_README": [
+    "Copy to data/resume_base.json and replace every value. That file is gitignored.",
+    "Tailoring only reorders, reweights, and rephrases what you write here — it never",
+    "invents experience. Tag bullets honestly: tags drive which bullets a job surfaces.",
+    "Sections carrying bullets: experience, projects, leadership."
+  ],
+  "header": {
+    "name": "Your Name",
+    "contact_line": "City, ST | (555) 555-5555 | you@university.edu | linkedin.com/in/you | github.com/you"
+  },
+  "education": [
+    {
+      "id": "school1",
+      "school": "Your University",
+      "location": "City, ST",
+      "degree": "Bachelor of Arts (BA), Computer Science",
+      "dates": "Aug 2024 - Dec 2026",
+      "note": "Expected December 2026"
+    }
+  ],
+  "experience": [
+    {
+      "id": "internship",
+      "company": "Some Company",
+      "location": "City, ST",
+      "title": "Summer Analyst",
+      "dates": "Jul 2025 - Aug 2025",
+      "bullets": [
+        {
+          "id": "internship-1",
+          "text": "What you built or analyzed, with a concrete number if you have one.",
+          "tags": ["finance", "modeling", "quantified"]
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "project1",
+      "name": "Project Name - One-line Descriptor",
+      "dates": "Jan 2026 - May 2026",
+      "language": "Python",
+      "tags": ["python", "ml"],
+      "bullets": [
+        {
+          "id": "project1-1",
+          "text": "What the project does and what you specifically built.",
+          "tags": ["python", "ml"]
+        }
+      ]
+    }
+  ],
+  "leadership": [
+    {
+      "id": "club",
+      "org": "Some Club",
+      "role": "President",
+      "dates": "Dec 2023 - May 2024",
+      "bullets": [
+        {"id": "club-1", "text": "What you led, and the outcome.", "tags": ["leadership", "quantified"]}
+      ]
+    }
+  ],
+  "skills": {
+    "languages": {"strong": ["Python", "SQL"], "working": ["Java"]},
+    "libraries": {"ml_data": ["pandas", "scikit-learn"], "tools": ["Git", "Linux"]},
+    "domains": {"strong": ["machine learning"], "working": ["full-stack web development"]}
+  }
+}

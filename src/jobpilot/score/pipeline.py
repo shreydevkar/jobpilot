@@ -1,0 +1,167 @@
+"""Phase 2 scoring pipeline: pre-filter -> fetch JD -> route track -> analyze
+(sponsorship + requirements) -> compute fit.
+
+Order matters for cost. The regex pre-filter runs before any HTTP or CLI work,
+JDs are analyzed in batches (§10.1 / Phase 2.5), and progress commits per job so
+a QuotaExhausted abort keeps everything already done.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass, field
+from typing import Callable
+
+from jobpilot.config import load_profile, load_scoring_weights
+from jobpilot.llm import ClaudeCLI, QuotaExhausted
+from jobpilot.score import (
+    batch_analyzer,
+    fit_scorer,
+    requirements_extractor,
+    sponsorship_classifier,
+    title_filter,
+    track_router,
+)
+from jobpilot.score.jd_fetcher import JDFetcher
+
+
+@dataclass
+class ScoreStats:
+    scored: int = 0
+    excluded: int = 0
+    jd_fetched: int = 0
+    jd_missing: int = 0
+    cli_calls: int = 0
+    aborted: str | None = None
+    errors: list[str] = field(default_factory=list)
+
+
+def select_jobs(conn: sqlite3.Connection, rescore_all: bool, track: str | None, limit: int) -> list[sqlite3.Row]:
+    where, params = [], []
+    if not rescore_all:
+        where.append("fit_score IS NULL")
+    if track:
+        where.append("track = ?")
+        params.append(track)
+    clause = ("WHERE " + " AND ".join(where)) if where else ""
+    return conn.execute(
+        f"SELECT * FROM jobs {clause} ORDER BY posted_at DESC, id DESC LIMIT ?",
+        (*params, limit),
+    ).fetchall()
+
+
+def _persist(conn: sqlite3.Connection, job: dict, analysis: dict, profile: dict, weights: dict) -> None:
+    requirements = {k: analysis.get(k, []) for k in ("must_have", "nice_to_have", "disqualifiers")}
+    requirements["years_experience_required"] = analysis.get("years_experience_required")
+    requirements["seniority_level"] = analysis.get("seniority_level")
+
+    if job["description"]:
+        requirements_extractor.store(conn, job["id"], requirements)
+
+    fit, reasoning = fit_scorer.score_job(job, requirements, profile, weights)
+    conn.execute(
+        "UPDATE jobs SET track = ?, sponsorship_status = ?, fit_score = ?, fit_reasoning = ? WHERE id = ?",
+        (job["track"], job["sponsorship_status"], fit, reasoning, job["id"]),
+    )
+    conn.commit()
+
+
+def run(
+    conn: sqlite3.Connection,
+    limit: int = 50,
+    rescore_all: bool = False,
+    track: str | None = None,
+    fetch_jds: bool = True,
+    batch_size: int = batch_analyzer.DEFAULT_BATCH_SIZE,
+    cli: ClaudeCLI | None = None,
+    fetcher: JDFetcher | None = None,
+    on_progress: Callable[[int, int, str], None] | None = None,
+) -> ScoreStats:
+    profile = load_profile()
+    weights = load_scoring_weights()
+    cli = cli or ClaudeCLI(conn=conn)
+    fetcher = fetcher or (JDFetcher() if fetch_jds else None)
+    exclusions = profile.get("exclusions", [])
+    stats = ScoreStats()
+
+    candidates = select_jobs(conn, rescore_all, track, limit)
+    pending: list[dict] = []
+
+    # Pass 1: pre-filter and gather JD text. No LLM calls here.
+    for i, row in enumerate(candidates):
+        job = dict(row)
+        if on_progress:
+            on_progress(i + 1, len(candidates), f"{job['company']} — {job['title'][:45]}")
+
+        reason = title_filter.exclusion_reason(job["title"], exclusions)
+        if reason:
+            conn.execute(
+                "UPDATE jobs SET track = 'other', fit_score = 0.0, fit_reasoning = ? WHERE id = ?",
+                (f"excluded before scoring: {reason}", job["id"]),
+            )
+            conn.commit()
+            stats.excluded += 1
+            continue
+
+        if not job["description"] and fetcher is not None:
+            try:
+                fetched = fetcher.fetch(job["url"])
+            except Exception:
+                fetched = None
+            if fetched:
+                conn.execute("UPDATE jobs SET description = ? WHERE id = ?", (fetched, job["id"]))
+                conn.commit()
+                job["description"] = fetched
+                stats.jd_fetched += 1
+        if not job["description"]:
+            stats.jd_missing += 1
+
+        job["track"] = track_router.route(job["title"])
+        pending.append(job)
+
+    # Pass 2: LLM analysis, batched. Jobs without JD text need no LLM at all.
+    no_jd = [j for j in pending if not j["description"]]
+    with_jd = [j for j in pending if j["description"]]
+
+    for job in no_jd:
+        job["sponsorship_status"] = job["sponsorship_status"] or "unknown"
+        _persist(conn, job, {}, profile, weights)
+        stats.scored += 1
+
+    try:
+        for group in batch_analyzer.chunk(with_jd, batch_size):
+            try:
+                results = batch_analyzer.analyze_batch(group, cli)
+            except QuotaExhausted:
+                raise
+            except Exception as exc:
+                stats.errors.append(f"batch of {len(group)}: {type(exc).__name__}")
+                results = [None] * len(group)
+
+            for job, analysis in zip(group, results):
+                try:
+                    if analysis is None:
+                        # Batch dropped this one — fall back to single-job calls.
+                        analysis = requirements_extractor.extract(job["description"], cli)
+                        analysis["sponsorship"] = sponsorship_classifier.classify(
+                            job["description"], cli, job_id=job["id"]
+                        )
+                    if not job["sponsorship_status"]:
+                        # Heuristic overrides the LLM when it is confident (§10).
+                        heuristic = sponsorship_classifier.classify_heuristic(job["description"])
+                        job["sponsorship_status"] = heuristic or analysis.get("sponsorship") or "unknown"
+                    _persist(conn, job, analysis, profile, weights)
+                    stats.scored += 1
+                except QuotaExhausted:
+                    raise
+                except Exception as exc:
+                    conn.rollback()
+                    stats.errors.append(f"job {job['id']}: {type(exc).__name__}")
+    except QuotaExhausted as exc:
+        conn.commit()
+        stats.aborted = str(exc)
+
+    stats.cli_calls = cli.calls_made
+    if fetcher is not None:
+        fetcher.close()
+    return stats

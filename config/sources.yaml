@@ -1,0 +1,24 @@
+sources:
+  github_repos:
+    enabled: true
+    repos:
+      - vanshb03/New-Grad-2027
+      - SimplifyJobs/New-Grad-Positions
+  # Board slugs verified 2026-07-09 — several companies have migrated ATS
+  # (ramp/notion -> Ashby, plaid -> Lever, figma/mercury/brex -> Greenhouse).
+  greenhouse:
+    enabled: true
+    companies: [stripe, databricks, anthropic, figma, mercury, brex]
+  lever:
+    enabled: true
+    companies: [plaid]
+  ashby:
+    enabled: true
+    companies: [ramp, notion]
+  # Not implemented yet — enabling these does nothing until an ingester exists.
+  tesla:
+    enabled: false
+    keywords: [Megapack, Energy, Software, Data]
+  workday:
+    enabled: false                              # opt in per-company; rate-heavy
+    companies: []

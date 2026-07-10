@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}JobPilot{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="h-full bg-slate-50 text-slate-800 antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+      <div class="flex items-center gap-8">
+        <a href="/" class="text-lg font-semibold tracking-tight text-slate-900">
+          Job<span class="text-indigo-600">Pilot</span>
+        </a>
+        <nav class="flex gap-1 text-sm">
+          {% set nav = [('/', 'Home'), ('/jobs', 'Jobs'), ('/applications', 'Applications'), ('/settings', 'Settings')] %}
+          {% for href, label in nav %}
+            <a href="{{ href }}"
+               class="rounded-md px-3 py-1.5 font-medium transition
+                      {% if active_page == label|lower %}bg-slate-100 text-slate-900{% else %}text-slate-500 hover:text-slate-900{% endif %}">
+              {{ label }}
+            </a>
+          {% endfor %}
+        </nav>
+      </div>
+      <div class="flex items-center gap-4 text-sm text-slate-500">
+        <span>{{ today }}</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+          local only
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-6 py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="toasts" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    // Live updates over SSE (§14.2): background tailor/screen jobs push progress here.
+    (function () {
+      const toasts = document.getElementById('toasts');
+      function toast(text, tone) {
+        const el = document.createElement('div');
+        const tones = { info: 'bg-slate-900', success: 'bg-emerald-600', error: 'bg-rose-600' };
+        el.className = `rounded-lg px-4 py-3 text-sm text-white shadow-lg ${tones[tone] || tones.info}`;
+        el.textContent = text;
+        toasts.appendChild(el);
+        setTimeout(() => el.remove(), 8000);
+      }
+
+      const es = new EventSource('/events');
+      es.addEventListener('task.progress', (e) => {
+        const d = JSON.parse(e.data);
+        const el = document.getElementById(`task-status-${d.job_id}`);
+        if (el) el.textContent = d.message;
+      });
+      es.addEventListener('task.done', (e) => {
+        const d = JSON.parse(e.data);
+        if (d.kind === 'tailor') {
+          const r = d.result || {};
+          toast(`Tailoring complete — strength ${r.strength}${r.capped ? ' (knockout)' : ''}. Reload to download.`, 'success');
+        } else if (d.kind === 'screen') {
+          const r = d.result || {};
+          toast(`Screener verdict: ${r.verdict} (${r.score ?? '—'}/100)`, 'success');
+        }
+        const el = document.getElementById(`task-status-${d.job_id}`);
+        if (el) el.textContent = 'done';
+      });
+      es.addEventListener('task.error', (e) => {
+        const d = JSON.parse(e.data);
+        toast(`Failed: ${d.error}`, 'error');
+        const el = document.getElementById(`task-status-${d.job_id}`);
+        if (el) el.textContent = 'error';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "jobs": [
+    {
+      "id": "1f2e3d4c-5b6a-7980-1234-abcdefabcdef",
+      "title": "Machine Learning Engineer, University Grad",
+      "jobUrl": "https://jobs.ashbyhq.com/hooli/1f2e3d4c-5b6a-7980-1234-abcdefabcdef",
+      "location": "Palo Alto, CA",
+      "isRemote": false,
+      "publishedAt": "2026-07-03T00:00:00.000Z",
+      "companyName": "Hooli",
+      "descriptionPlain": "Train and evaluate deep learning models with PyTorch.",
+      "descriptionHtml": "<p>ignored when plain text exists</p>"
+    },
+    {
+      "id": "9999aaaa-bbbb-cccc-dddd-eeeeffff0000",
+      "title": "Platform Engineer",
+      "applyUrl": "https://jobs.ashbyhq.com/hooli/9999aaaa-bbbb-cccc-dddd-eeeeffff0000/application",
+      "location": "Remote",
+      "isRemote": true,
+      "publishedAt": "2026-07-05T00:00:00.000Z",
+      "companyName": "Hooli",
+      "descriptionHtml": "<div><script>evil()</script><p>Kubernetes and Terraform.</p></div>"
+    }
+  ]
+}

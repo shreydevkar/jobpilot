@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block title %}JobPilot — Jobs{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-end justify-between">
+  <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Jobs</h1>
+  <form method="get" action="/jobs" id="sortform" class="flex items-center gap-2">
+    {# preserve current filters when changing sort #}
+    {% for key, values in carry.items() %}
+      {% for v in values %}<input type="hidden" name="{{ key }}" value="{{ v }}">{% endfor %}
+    {% endfor %}
+    <label for="sort" class="text-sm text-slate-500">Sort</label>
+    <select id="sort" name="sort" onchange="document.getElementById('sortform').submit()"
+            class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm">
+      {% for value, label in sort_options.items() %}
+        <option value="{{ value }}" {% if value == filters.sort %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+<div class="grid gap-6 lg:grid-cols-[260px_1fr]">
+  <aside class="rounded-lg border border-slate-200 bg-white p-4">
+    <form method="get" action="/jobs" class="space-y-5 text-sm">
+      <input type="hidden" name="sort" value="{{ filters.sort }}">
+
+      <fieldset>
+        <legend class="mb-2 flex items-center gap-1 font-medium text-slate-900">
+          Sponsorship
+          <span class="cursor-help text-slate-400" title="F-1 default: showing jobs that sponsor or haven't specified. Uncheck 'unknown' to show only confirmed sponsors.">ⓘ</span>
+        </legend>
+        {% for value, label in [('sponsors','Sponsors'), ('unknown','Unknown'), ('no_sponsorship','No sponsorship')] %}
+          <label class="mb-1 flex items-center gap-2 text-slate-600">
+            <input type="checkbox" name="sponsorship" value="{{ value }}"
+                   {% if value in filters.sponsorship %}checked{% endif %}
+                   class="rounded border-slate-300 text-indigo-600">
+            {{ label }}
+          </label>
+        {% endfor %}
+        <p class="mt-1.5 text-xs leading-snug text-slate-400">
+          F-1 default hides postings that explicitly refuse sponsorship.
+        </p>
+      </fieldset>
+
+      <fieldset>
+        <legend class="mb-2 font-medium text-slate-900">Track</legend>
+        {% for value in all_tracks %}
+          <label class="mb-1 flex items-center gap-2 text-slate-600">
+            <input type="checkbox" name="track" value="{{ value }}"
+                   {% if value in filters.tracks %}checked{% endif %}
+                   class="rounded border-slate-300 text-indigo-600">
+            {{ value }}
+          </label>
+        {% endfor %}
+      </fieldset>
+
+      <fieldset>
+        <legend class="mb-2 font-medium text-slate-900">Status</legend>
+        <label class="mb-1 flex items-center gap-2 text-slate-600">
+          <input type="checkbox" name="hide_applied" value="1" {% if filters.hide_applied %}checked{% endif %}
+                 class="rounded border-slate-300 text-indigo-600"> Hide applied
+        </label>
+        <label class="flex items-center gap-2 text-slate-600">
+          <input type="checkbox" name="hide_dismissed" value="1" {% if filters.hide_dismissed %}checked{% endif %}
+                 class="rounded border-slate-300 text-indigo-600"> Hide dismissed
+        </label>
+      </fieldset>
+
+      <div>
+        <label for="min_score" class="mb-1 block font-medium text-slate-900">
+          Min fit score: <span class="tabular-nums text-indigo-600" x-text="score">{{ filters.min_score|int }}</span>
+        </label>
+        <div x-data="{ score: {{ filters.min_score|int }} }">
+          <input id="min_score" type="range" name="min_score" min="0" max="100" step="5"
+                 value="{{ filters.min_score|int }}" x-model="score" class="w-full accent-indigo-600">
+        </div>
+      </div>
+
+      <div>
+        <label for="keyword" class="mb-1 block font-medium text-slate-900">Keyword</label>
+        <input id="keyword" type="search" name="keyword" value="{{ filters.keyword }}"
+               placeholder="title, company, JD…"
+               class="w-full rounded-md border border-slate-300 px-2 py-1.5">
+      </div>
+
+      <div>
+        <label for="posted_within" class="mb-1 block font-medium text-slate-900">Posted within</label>
+        <select id="posted_within" name="posted_within" class="w-full rounded-md border border-slate-300 px-2 py-1.5">
+          {% for value in ['1d','3d','7d','30d','any'] %}
+            <option value="{{ value }}" {% if value == filters.posted_within %}selected{% endif %}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <fieldset>
+        <legend class="mb-2 font-medium text-slate-900">Source</legend>
+        {% for value in all_sources %}
+          <label class="mb-1 flex items-center gap-2 text-slate-600">
+            <input type="checkbox" name="source" value="{{ value }}"
+                   {% if value in filters.sources %}checked{% endif %}
+                   class="rounded border-slate-300 text-indigo-600">
+            {{ value }}
+          </label>
+        {% endfor %}
+      </fieldset>
+
+      <div class="flex gap-2 pt-2">
+        <button type="submit" class="flex-1 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+          Apply
+        </button>
+        <a href="/jobs" class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
+          Reset
+        </a>
+      </div>
+    </form>
+  </aside>
+
+  <div>
+    <p class="mb-3 text-sm text-slate-500">{{ jobs|length }} job{{ '' if jobs|length == 1 else 's' }}</p>
+    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <table class="w-full text-sm">
+        <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-3 py-2 font-medium">Company</th>
+            <th class="px-3 py-2 font-medium">Title</th>
+            <th class="px-3 py-2 font-medium">Location</th>
+            <th class="px-3 py-2 font-medium">Sponsorship</th>
+            <th class="px-3 py-2 font-medium">Track</th>
+            <th class="px-3 py-2 font-medium">Fit</th>
+            <th class="px-3 py-2 font-medium">Posted</th>
+            <th class="px-3 py-2"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for job in jobs %}
+            {% include 'partials/job_row.html' %}
+          {% else %}
+            <tr><td colspan="8" class="px-3 py-12 text-center text-sm text-slate-400">
+              No jobs match these filters.
+            </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

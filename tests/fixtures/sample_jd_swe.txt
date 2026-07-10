@@ -1,0 +1,13 @@
+Software Engineer, New Grad — Acme Corp (San Francisco, CA)
+
+About the role:
+Join our platform team building high-throughput payment infrastructure in Python and Go.
+
+What you'll need:
+- BS in Computer Science or related field (graduating by summer 2027)
+- Strong fundamentals in Python, SQL, and distributed systems
+- Familiarity with FastAPI or similar web frameworks
+- Nice to have: experience with React, Docker, AWS
+
+Acme Corp offers H-1B sponsorship for this position and supports work visas for
+qualified candidates.

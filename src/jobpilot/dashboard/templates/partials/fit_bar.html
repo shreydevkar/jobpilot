@@ -1,0 +1,11 @@
+{% set value = score or 0 %}
+{% if value >= 75 %}{% set color = '#059669' %}
+{% elif value >= 60 %}{% set color = '#6366f1' %}
+{% elif value >= 40 %}{% set color = '#d97706' %}
+{% else %}{% set color = '#94a3b8' %}{% endif %}
+<div class="flex items-center gap-2">
+  <div class="fit-bar w-16" role="img" aria-label="fit score {{ score|score }} of 100">
+    <span style="width: {{ value }}%; background: {{ color }};"></span>
+  </div>
+  <span class="tabular-nums text-xs font-medium text-slate-600">{{ score|score }}</span>
+</div>

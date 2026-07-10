@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<body>
+  <h1>Apply for Software Engineer, New Grad</h1>
+  <form id="application_form" action="/submit" method="post"
+        onsubmit="window.__submitted = true; return false;">
+    <label for="first_name">First Name *</label>
+    <input type="text" id="first_name" name="job_application[first_name]" required>
+
+    <label for="last_name">Last Name *</label>
+    <input type="text" id="last_name" name="job_application[last_name]" required>
+
+    <label for="email">Email *</label>
+    <input type="email" id="email" name="job_application[email]" required>
+
+    <label for="phone">Phone</label>
+    <input type="tel" id="phone" name="job_application[phone]">
+
+    <label for="resume">Resume *</label>
+    <input type="file" id="resume" name="job_application[resume]">
+
+    <label for="cover_letter_text">Cover Letter</label>
+    <textarea id="cover_letter_text" name="job_application[cover_letter_text]"></textarea>
+
+    <label for="linkedin_url">LinkedIn Profile</label>
+    <input type="text" id="linkedin_url" name="job_application[answers][linkedin]">
+
+    <!-- A custom question the filler must NOT guess at. -->
+    <label for="q_visa">Will you now or in the future require sponsorship? *</label>
+    <select id="q_visa" name="job_application[answers][visa]" required>
+      <option value="">Select...</option>
+      <option value="yes">Yes</option>
+      <option value="no">No</option>
+    </select>
+
+    <button type="submit" id="submit_app">Submit Application</button>
+  </form>
+</body>
+</html>

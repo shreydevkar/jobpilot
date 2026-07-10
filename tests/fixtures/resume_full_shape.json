@@ -1,0 +1,90 @@
+{
+  "header": {
+    "name": "Test Candidate",
+    "contact_line": "Boston, MA | (555) 123-4567 | test@bu.edu | github.com/test"
+  },
+  "education": [
+    {
+      "id": "bu",
+      "school": "Boston University",
+      "location": "Boston, MA",
+      "degree": "Bachelor of Arts (BA), Computer Science",
+      "dates": "Aug 2024 - Dec 2026",
+      "note": "Expected December 2026"
+    }
+  ],
+  "experience": [
+    {
+      "id": "centrum",
+      "company": "Centrum India",
+      "location": "Mumbai",
+      "title": "Project Finance Summer Analyst",
+      "dates": "Jul 2025 - Aug 2025",
+      "bullets": [
+        {"id": "centrum-1", "text": "Developed a comprehensive 20-year financial model for a large-scale BESS project.", "tags": ["finance", "modeling", "energy"]},
+        {"id": "centrum-2", "text": "Specialized in the Energy Storage Systems sector, focusing on battery storage.", "tags": ["finance", "energy"]}
+      ]
+    },
+    {
+      "id": "jainam",
+      "company": "Jainam Broking Limited",
+      "location": "Surat",
+      "title": "Quantitative Research Intern",
+      "dates": "Jul 2024 - Aug 2024",
+      "bullets": [
+        {"id": "jainam-1", "text": "Developed a trading strategy with the Quant Strategy team using Python.", "tags": ["python", "quant"]}
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "gridos",
+      "name": "GridOS",
+      "dates": "Apr 2026 - Present",
+      "language": "Python",
+      "tags": ["python", "llm"],
+      "bullets": [
+        {"id": "gridos-1", "text": "Building an AI spreadsheet engine combining LLM reasoning with an AST engine.", "tags": ["python", "llm", "systems"]},
+        {"id": "gridos-2", "text": "Engineered a deterministic output layer ensuring reproducible results across runs.", "tags": ["python", "systems"]}
+      ]
+    },
+    {
+      "id": "wanderly",
+      "name": "Wanderly",
+      "dates": "2026",
+      "language": "Kotlin",
+      "tags": ["kotlin", "mobile"],
+      "bullets": [
+        {"id": "wanderly-1", "text": "Co-developed an Android travel assistant using live location data.", "tags": ["kotlin", "mobile"]}
+      ]
+    }
+  ],
+  "leadership": [
+    {
+      "id": "quantclub",
+      "org": "Quant Club UB",
+      "role": "President",
+      "dates": "Dec 2023 - May 2024",
+      "bullets": [
+        {"id": "quantclub-1", "text": "Oversaw club operations and executed strategic plans, enhancing participation by 30%.", "tags": ["leadership", "quantified"]}
+      ]
+    },
+    {
+      "id": "aarati",
+      "org": "Aarati Community",
+      "role": "Founder",
+      "dates": "Jul 2020 - Jan 2021",
+      "bullets": [
+        {"id": "aarati-1", "text": "Led 'Food for All', delivering groceries to 1,500+ families over 6 months.", "tags": ["leadership", "quantified"]}
+      ]
+    }
+  ],
+  "skills": {
+    "languages": {"strong": ["Python", "Java", "SQL"], "working": ["C", "C++", "Kotlin"]},
+    "libraries": {"ml_data": ["pandas", "NumPy", "scikit-learn", "XGBoost", "PyTorch"], "tools": ["Git", "Linux/Unix"]},
+    "domains": {
+      "strong": ["project finance", "financial modeling", "machine learning", "quantitative finance"],
+      "working": ["full-stack web development", "LLM systems"]
+    }
+  }
+}

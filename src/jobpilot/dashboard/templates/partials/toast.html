@@ -1,0 +1,12 @@
+{% set tones = {
+  'info': 'bg-slate-900 text-white',
+  'success': 'bg-emerald-600 text-white',
+  'error': 'bg-rose-600 text-white',
+} %}
+<div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)"
+     class="rounded-lg px-4 py-3 text-sm shadow-lg {{ tones.get(tone, tones['info']) }}">
+  <div class="flex items-center gap-3">
+    <span>{{ message }}</span>
+    <button @click="show = false" class="opacity-60 hover:opacity-100">✕</button>
+  </div>
+</div>

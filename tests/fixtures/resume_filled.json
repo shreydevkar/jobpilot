@@ -1,0 +1,46 @@
+{
+  "header": {
+    "name": "Test Candidate",
+    "contact_line": "Boston, MA | (555) 123-4567 | test@bu.edu | github.com/test"
+  },
+  "education": [
+    {
+      "school": "Boston University",
+      "location": "Boston, MA",
+      "degree": "Bachelor of Arts (BA), Computer Science",
+      "dates": "Aug 2024 - Dec 2026",
+      "note": "Expected December 2026"
+    }
+  ],
+  "experience": [
+    {
+      "id": "centrum",
+      "company": "Centrum India",
+      "location": "Mumbai",
+      "title": "Project Finance Summer Analyst",
+      "dates": "Jul 2025 - Aug 2025",
+      "bullets": [
+        {"id": "centrum-1", "text": "Built Excel models for solar and battery storage projects worth 40 crore", "tags": ["finance", "energy", "excel"]},
+        {"id": "centrum-2", "text": "Analyzed 15 project finance deals across renewable energy portfolios", "tags": ["finance", "energy"]}
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "gridos",
+      "name": "GridOS",
+      "dates": "Apr 2026 - Present",
+      "tags": ["python", "llm"],
+      "bullets": [
+        {"id": "gridos-1", "text": "Designed a deterministic spreadsheet engine in Python handling 10000 formulas", "tags": ["python", "systems"]},
+        {"id": "gridos-2", "text": "Integrated an LLM planner that translates natural language into cell edits", "tags": ["llm", "python"]}
+      ]
+    }
+  ],
+  "skills": {
+    "languages": ["Python", "SQL", "Java"],
+    "libraries": ["pandas", "FastAPI"],
+    "tools": ["Git", "Excel"],
+    "domains": ["machine learning", "project finance"]
+  }
+}

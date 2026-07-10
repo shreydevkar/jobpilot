@@ -1,0 +1,19 @@
+[
+  {
+    "id": "abcd1234-ef56-7890-abcd-1234567890ab",
+    "text": "Backend Engineer, New Grad",
+    "hostedUrl": "https://jobs.lever.co/globex/abcd1234-ef56-7890-abcd-1234567890ab",
+    "createdAt": 1782864000000,
+    "categories": {"location": "New York, NY", "team": "Engineering"},
+    "descriptionPlain": "Build distributed systems in Go and Python.",
+    "lists": [
+      {"text": "Requirements", "content": "<ul><li>BS in CS</li><li>SQL fluency</li></ul>"}
+    ],
+    "additionalPlain": "Globex sponsors H-1B visas."
+  },
+  {
+    "id": "no-hosted-url",
+    "text": "Ignored posting",
+    "categories": {"location": "Remote"}
+  }
+]

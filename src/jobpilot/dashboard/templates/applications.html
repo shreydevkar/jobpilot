@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}JobPilot — Applications{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Applications</h1>
+  <p class="mt-1 text-sm text-slate-500">Drag a card to change its status.</p>
+</div>
+
+{% set labels = {'tailored':'Tailored','prefilled':'Prefilled','submitted':'Submitted','oa':'OA',
+                 'phone':'Phone','onsite':'Onsite','offer':'Offer','rejected':'Rejected','ghosted':'Ghosted'} %}
+
+<div id="board" class="flex gap-4 overflow-x-auto pb-4">
+  {% for column in columns %}
+    <div class="w-64 shrink-0 rounded-lg bg-slate-100 p-3"
+         data-status="{{ column }}"
+         ondragover="event.preventDefault(); this.classList.add('ring-2','ring-indigo-400')"
+         ondragleave="this.classList.remove('ring-2','ring-indigo-400')"
+         ondrop="dropCard(event, this)">
+      <div class="mb-3 flex items-center justify-between px-1">
+        <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-600">{{ labels[column] }}</h2>
+        <span class="rounded bg-white px-1.5 py-0.5 text-xs font-medium text-slate-500">{{ board[column]|length }}</span>
+      </div>
+
+      <div class="space-y-2">
+        {% for card in board[column] %}
+          <div draggable="true" ondragstart="dragCard(event, {{ card.job_id }})"
+               class="cursor-grab rounded-md border border-slate-200 bg-white p-3 shadow-sm active:cursor-grabbing">
+            <a href="/jobs/{{ card.job_id }}" class="text-sm font-medium text-slate-900 hover:text-indigo-600">
+              {{ card.company }}
+            </a>
+            <div class="mt-0.5 text-xs leading-snug text-slate-500">{{ card.title }}</div>
+            <div class="mt-2 flex items-center gap-2">
+              {% if card.days_since_submitted is not none %}
+                <span class="text-[11px] text-slate-400">{{ card.days_since_submitted }}d ago</span>
+              {% endif %}
+              {% if card.needs_follow_up %}
+                <span class="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700"
+                      title="Submitted over a week ago with no response">follow up</span>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <p class="px-1 py-6 text-center text-xs text-slate-400">empty</p>
+        {% endfor %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<script>
+  function dragCard(event, jobId) {
+    event.dataTransfer.setData('text/plain', jobId);
+  }
+  async function dropCard(event, column) {
+    event.preventDefault();
+    column.classList.remove('ring-2', 'ring-indigo-400');
+    const jobId = event.dataTransfer.getData('text/plain');
+    const status = column.dataset.status;
+
+    const body = new FormData();
+    body.append('status', status);
+    const res = await fetch(`/applications/${jobId}/status`, { method: 'POST', body });
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      const err = await res.json().catch(() => ({ detail: 'move failed' }));
+      const el = document.createElement('div');
+      el.className = 'rounded-lg bg-rose-600 px-4 py-3 text-sm text-white shadow-lg';
+      el.textContent = err.detail || 'move failed';
+      document.getElementById('toasts').appendChild(el);
+      setTimeout(() => el.remove(), 5000);
+    }
+  }
+</script>
+{% endblock %}

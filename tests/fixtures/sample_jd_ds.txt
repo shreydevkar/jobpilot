@@ -1,0 +1,13 @@
+Data Scientist I — Globex (Remote, USA)
+
+We are hiring an early-career data scientist to work on ML-driven forecasting for
+energy storage systems.
+
+Requirements:
+- MS or BS in Computer Science, Statistics, or related quantitative field
+- Proficiency in Python, pandas, and scikit-learn
+- Experience training and evaluating machine learning models
+- Nice to have: PyTorch, LLM fine-tuning experience
+
+Applicants must be authorized to work in the United States without sponsorship
+now and in the future.

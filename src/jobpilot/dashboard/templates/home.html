@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}JobPilot — Home{% endblock %}
+
+{% block content %}
+<div class="mb-8 flex items-end justify-between">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Today</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      {{ stats.scored_jobs }} of {{ stats.total_jobs }} jobs scored
+    </p>
+  </div>
+  <div class="flex items-center gap-3">
+    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium
+                 {{ 'bg-emerald-50 text-emerald-700' if scheduler_on else 'bg-slate-100 text-slate-500' }}">
+      <span class="h-1.5 w-1.5 rounded-full {{ 'bg-emerald-500' if scheduler_on else 'bg-slate-400' }}"></span>
+      scheduler: {{ 'on' if scheduler_on else 'off' }}
+    </span>
+    <span id="task-status-0" class="text-xs italic text-slate-400"></span>
+    <button hx-post="/actions/refresh" hx-target="#toasts" hx-swap="beforeend"
+            class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+      Refresh
+    </button>
+  </div>
+</div>
+
+<div class="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  {% set cards = [
+    ('New matches', stats.new_matches, 'last 7 days'),
+    ('Applications sent', stats.applications_sent, 'last 7 days'),
+    ('Response rate', (stats.response_rate ~ '%') if stats.response_rate is not none else '—', 'rolling 4 weeks'),
+    ('Interviews', stats.interviews, 'in pipeline'),
+  ] %}
+  {% for label, value, sub in cards %}
+    <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="text-sm font-medium text-slate-500">{{ label }}</div>
+      <div class="mt-2 text-3xl font-semibold tabular-nums text-slate-900">{{ value }}</div>
+      <div class="mt-1 text-xs text-slate-400">{{ sub }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+<section class="mb-10">
+  <div class="mb-3 flex items-baseline justify-between">
+    <h2 class="text-lg font-semibold text-slate-900">Top unapplied jobs</h2>
+    <a href="/jobs" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">Browse all →</a>
+  </div>
+  <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <table class="w-full text-sm">
+      <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-3 py-2 font-medium">Company</th>
+          <th class="px-3 py-2 font-medium">Title</th>
+          <th class="px-3 py-2 font-medium">Location</th>
+          <th class="px-3 py-2 font-medium">Sponsorship</th>
+          <th class="px-3 py-2 font-medium">Track</th>
+          <th class="px-3 py-2 font-medium">Fit</th>
+          <th class="px-3 py-2 font-medium">Posted</th>
+          <th class="px-3 py-2"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in top_jobs %}
+          {% include 'partials/job_row.html' %}
+        {% else %}
+          <tr><td colspan="8" class="px-3 py-8 text-center text-sm text-slate-400">
+            No scored jobs yet. Run <code class="rounded bg-slate-100 px-1">jobpilot score</code>.
+          </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="mb-10">
+  <h2 class="mb-3 text-lg font-semibold text-slate-900">Active applications</h2>
+  {% if active_apps %}
+    <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+      {% for app in active_apps %}
+        <div class="rounded-lg border border-slate-200 bg-white p-4">
+          <div class="text-sm font-medium text-slate-900">{{ app.company }}</div>
+          <div class="text-xs text-slate-500">{{ app.title }}</div>
+          <div class="mt-2 text-xs font-medium uppercase text-indigo-600">{{ app.status }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-400">
+      Nothing in flight. Tailoring and applying arrive in Phase 4–5.
+    </div>
+  {% endif %}
+</section>
+
+<section>
+  <div class="mb-3 flex items-baseline gap-2">
+    <h2 class="text-lg font-semibold text-slate-900">Needs review</h2>
+    <span class="text-sm text-slate-400">high fit, sponsorship unknown</span>
+  </div>
+  <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <table class="w-full text-sm">
+      <tbody>
+        {% for job in review_jobs %}
+          <tr class="border-b border-slate-100 last:border-0">
+            <td class="px-3 py-3">
+              <a href="/jobs/{{ job.id }}" class="font-medium text-slate-900 hover:text-indigo-600">{{ job.company }}</a>
+              <span class="ml-2 text-slate-500">{{ job.title }}</span>
+            </td>
+            <td class="px-3 py-3 w-32">
+              {% with score = job.fit_score %}{% include 'partials/fit_bar.html' %}{% endwith %}
+            </td>
+            <td class="px-3 py-3 w-72 text-right">
+              <div class="flex justify-end gap-1">
+                {% for value, label, cls in [
+                    ('sponsors', 'Sponsors', 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'),
+                    ('no_sponsorship', 'No sponsorship', 'border-rose-300 text-rose-700 hover:bg-rose-50'),
+                    ('unknown', 'Skip', 'border-slate-300 text-slate-500 hover:bg-slate-50')] %}
+                  <button hx-post="/actions/sponsorship/{{ job.id }}"
+                          hx-vals='{"status": "{{ value }}"}'
+                          hx-target="#toasts" hx-swap="beforeend"
+                          class="rounded border px-2 py-1 text-xs font-medium {{ cls }}">{{ label }}</button>
+                {% endfor %}
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td class="px-3 py-8 text-center text-sm text-slate-400">Nothing needs review.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

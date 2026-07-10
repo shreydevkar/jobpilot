@@ -1,0 +1,29 @@
+{
+  "jobs": [
+    {
+      "id": 5301234,
+      "title": "Software Engineer, New Grad",
+      "updated_at": "2026-07-01T12:00:00-04:00",
+      "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/5301234",
+      "location": {"name": "San Francisco, CA"},
+      "company_name": "Acme Corp",
+      "content": "&lt;p&gt;Join our &lt;strong&gt;platform&lt;/strong&gt; team.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Python and SQL required&lt;/li&gt;&lt;li&gt;We offer visa sponsorship&lt;/li&gt;&lt;/ul&gt;"
+    },
+    {
+      "id": 5309999,
+      "title": "Data Scientist I",
+      "updated_at": "2026-06-28T09:30:00-04:00",
+      "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/5309999",
+      "location": {"name": "Remote - US"},
+      "company_name": "Acme Corp",
+      "content": "&lt;p&gt;Forecasting with pandas and scikit-learn.&lt;/p&gt;"
+    },
+    {
+      "id": null,
+      "title": "Broken posting with no id",
+      "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/0",
+      "location": {"name": "Nowhere"},
+      "content": ""
+    }
+  ]
+}

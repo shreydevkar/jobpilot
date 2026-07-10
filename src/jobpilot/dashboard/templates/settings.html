@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}JobPilot — Settings{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Settings</h1>
+  <p class="mt-1 text-sm text-slate-500">Writes back to the YAML files in <code class="rounded bg-slate-100 px-1">config/</code>. A timestamped backup is kept.</p>
+</div>
+
+{% if message %}
+  <div class="mb-6 rounded-md px-4 py-3 text-sm
+              {{ 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20' if tone == 'success'
+                 else 'bg-rose-50 text-rose-800 ring-1 ring-rose-600/20' }}">
+    {{ message }}
+  </div>
+{% endif %}
+
+<div class="grid gap-6 lg:grid-cols-2">
+  <form method="post" action="/settings/profile" class="rounded-lg border border-slate-200 bg-white p-5">
+    <h2 class="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">Profile</h2>
+    <div class="space-y-3 text-sm">
+      {% for key, label, kind in [
+          ('name','Name','text'), ('email','Email','email'), ('phone','Phone','tel'),
+          ('location','Location','text'), ('linkedin','LinkedIn','text'), ('github','GitHub','text')] %}
+        <div>
+          <label for="{{ key }}" class="mb-1 block font-medium text-slate-700">{{ label }}</label>
+          <input id="{{ key }}" name="{{ key }}" type="{{ kind }}" value="{{ profile.get(key) or '' }}"
+                 class="w-full rounded-md border border-slate-300 px-2 py-1.5">
+        </div>
+      {% endfor %}
+
+      <label class="flex items-center gap-2 pt-1 text-slate-700">
+        <input type="checkbox" name="requires_sponsorship"
+               {% if profile.get('visa', {}).get('requires_sponsorship') %}checked{% endif %}
+               class="rounded border-slate-300 text-indigo-600">
+        I require visa sponsorship (F-1)
+      </label>
+      <p class="text-xs leading-snug text-slate-400">
+        Unchecking this removes the work-authorization knockout from application strength scoring.
+      </p>
+
+      <div>
+        <label for="preferred_locations" class="mb-1 block font-medium text-slate-700">Preferred locations</label>
+        <input id="preferred_locations" name="preferred_locations"
+               value="{{ (profile.get('preferred_locations') or []) | join(', ') }}"
+               class="w-full rounded-md border border-slate-300 px-2 py-1.5">
+        <p class="mt-1 text-xs text-slate-400">Comma-separated.</p>
+      </div>
+
+      <div>
+        <label for="exclusions" class="mb-1 block font-medium text-slate-700">Title exclusions</label>
+        <input id="exclusions" name="exclusions" value="{{ (profile.get('exclusions') or []) | join(', ') }}"
+               class="w-full rounded-md border border-slate-300 px-2 py-1.5">
+        <p class="mt-1 text-xs text-slate-400">Jobs matching these are skipped before any LLM call.</p>
+      </div>
+    </div>
+    <button type="submit" class="mt-4 w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+      Save profile
+    </button>
+  </form>
+
+  <div class="space-y-6">
+    <form method="post" action="/settings/sources" class="rounded-lg border border-slate-200 bg-white p-5">
+      <h2 class="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">Sources</h2>
+      <div class="space-y-4 text-sm">
+        {% for name, cfg in sources.items() %}
+          <div>
+            <label class="flex items-center gap-2 font-medium text-slate-700">
+              <input type="checkbox" name="enabled__{{ name }}" {% if cfg.get('enabled') %}checked{% endif %}
+                     class="rounded border-slate-300 text-indigo-600">
+              {{ name }}
+            </label>
+            {% if 'companies' in cfg %}
+              <input name="companies__{{ name }}" value="{{ (cfg.get('companies') or []) | join(', ') }}"
+                     placeholder="company board slugs, comma-separated"
+                     class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-xs">
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="mt-4 w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+        Save sources
+      </button>
+    </form>
+
+    <form method="post" action="/settings/weights" class="rounded-lg border border-slate-200 bg-white p-5">
+      <h2 class="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-500">Scoring weights</h2>
+      <p class="mb-4 text-xs text-slate-400">Each track must sum to 1.00.</p>
+      <div class="space-y-4 text-sm">
+        {% for track, factors in weights.items() %}
+          <div>
+            <div class="mb-1 font-medium uppercase text-slate-700">{{ track }}</div>
+            {% for factor, value in factors.items() %}
+              <div class="flex items-center justify-between gap-2 py-0.5">
+                <label for="{{ track }}__{{ factor }}" class="text-slate-500">{{ factor.replace('_',' ') }}</label>
+                <input id="{{ track }}__{{ factor }}" name="{{ track }}__{{ factor }}" type="number"
+                       step="0.05" min="0" max="1" value="{{ value }}"
+                       class="w-20 rounded-md border border-slate-300 px-2 py-1 text-right tabular-nums">
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="mt-4 w-full rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+        Save weights
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

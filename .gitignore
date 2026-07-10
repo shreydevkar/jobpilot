@@ -1,0 +1,35 @@
+# Secrets & personal data — NEVER commit these.
+# Both hold PII (name, phone, email, full work history).
+.env
+config/profile.yaml
+data/resume_base.json
+
+# Config backups written by the settings page (copies of the above)
+config/*.bak
+config/*.tmp
+
+# Browser cookies from `jobpilot apply`
+data/browser_state.json
+
+# Generated data
+data/jobs.db
+data/jobs.db-journal
+data/jobs.db-wal
+data/jobs.db-shm
+data/ui_state.json
+resumes/generated/
+logs/
+
+# Claude Code local settings (may contain machine-specific paths)
+.claude/settings.local.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+.pytest_cache/
+
+# Private project brief — contains personal details and referral contacts
+PLAN.md

@@ -1,0 +1,10 @@
+{% set styles = {
+  'sponsors':       ('bg-emerald-50 text-emerald-700 ring-emerald-600/20', 'sponsors'),
+  'unknown':        ('bg-amber-50 text-amber-800 ring-amber-600/20', 'unknown'),
+  'no_sponsorship': ('bg-rose-50 text-rose-700 ring-rose-600/20', 'no sponsorship'),
+} %}
+{% set key = status or 'unknown' %}
+{% set cls, label = styles.get(key, styles['unknown']) %}
+<span class="inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ cls }}">
+  {{ label }}
+</span>

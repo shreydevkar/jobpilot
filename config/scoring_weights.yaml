@@ -1,0 +1,18 @@
+swe:
+  skill_match: 0.35
+  seniority_match: 0.20
+  sponsorship_match: 0.20
+  location_match: 0.10
+  domain_bonus: 0.15        # bonus for energy/fintech
+ds:
+  skill_match: 0.40
+  ml_project_relevance: 0.20
+  sponsorship_match: 0.20
+  seniority_match: 0.10
+  location_match: 0.10
+finance:
+  domain_match: 0.35        # BESS, project finance, energy
+  skill_match: 0.20
+  sponsorship_match: 0.25
+  seniority_match: 0.10
+  location_match: 0.10
