@@ -66,7 +66,17 @@
         const d = JSON.parse(e.data);
         const r = d.result || {};
         if (d.kind === 'tailor') {
-          toast(`Tailoring complete — strength ${r.strength}${r.capped ? ' (knockout)' : ''}. Reload to download.`, 'success');
+          const missed = (r.missed || []).join(', ');
+          if (r.status === 'poor_fit_keyword') {
+            toast(`Coverage ${r.coverage}%. This job likely isn't a match. ` +
+                  `Missing ${r.missing_must_haves} of ${r.total_must_haves} must-haves. No resume written.`, 'error');
+          } else if (r.status === 'tailored_low_coverage') {
+            toast(`Coverage ${r.coverage}%.${missed ? ` Missing: ${missed}.` : ''} ` +
+                  `Review before submitting. Reload to download.`, 'error');
+          } else {
+            toast(`Tailoring complete — strength ${r.strength}${r.capped ? ' (knockout)' : ''}, ` +
+                  `coverage ${r.coverage}%. Reload to download.`, 'success');
+          }
         } else if (d.kind === 'screen') {
           toast(`Screener verdict: ${r.verdict} (${r.score ?? '—'}/100)`, 'success');
         } else if (d.kind === 'autopilot') {

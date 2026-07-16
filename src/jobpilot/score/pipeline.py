@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from jobpilot import db
-from jobpilot.config import load_profile, load_scoring_weights
+from jobpilot.config import load_location_tiers, load_profile, load_scoring_weights
 from jobpilot.llm import ClaudeCLI, QuotaExhausted
 from jobpilot.score import (
     batch_analyzer,
@@ -76,7 +76,7 @@ def stored_analysis(conn: sqlite3.Connection, job: dict) -> dict | None:
 
 
 def _persist(conn: sqlite3.Connection, job: dict, analysis: dict, profile: dict,
-             weights: dict, store_requirements: bool = True) -> None:
+             weights: dict, tiers: dict, store_requirements: bool = True) -> None:
     requirements = {k: analysis.get(k, []) for k in ("must_have", "nice_to_have", "disqualifiers")}
     requirements["years_experience_required"] = analysis.get("years_experience_required")
     requirements["seniority_level"] = analysis.get("seniority_level")
@@ -89,7 +89,7 @@ def _persist(conn: sqlite3.Connection, job: dict, analysis: dict, profile: dict,
              db.utcnow(), job["id"]),
         )
 
-    fit, reasoning = fit_scorer.score_job(job, requirements, profile, weights)
+    fit, reasoning = fit_scorer.score_job(job, requirements, profile, weights, tiers)
     conn.execute(
         "UPDATE jobs SET track = ?, sponsorship_status = ?, fit_score = ?, fit_reasoning = ? WHERE id = ?",
         (job["track"], job["sponsorship_status"], fit, reasoning, job["id"]),
@@ -111,6 +111,7 @@ def run(
 ) -> ScoreStats:
     profile = load_profile()
     weights = load_scoring_weights()
+    tiers = load_location_tiers()
     cli = cli or ClaudeCLI(conn=conn)
     fetcher = fetcher or (JDFetcher() if fetch_jds else None)
     exclusions = profile.get("exclusions", [])
@@ -164,12 +165,12 @@ def run(
 
     for job in no_jd:
         job["sponsorship_status"] = job["sponsorship_status"] or "unknown"
-        _persist(conn, job, {}, profile, weights)
+        _persist(conn, job, {}, profile, weights, tiers)
         stats.scored += 1
 
     for job, analysis in cached:
         job["sponsorship_status"] = job["sponsorship_status"] or analysis.get("sponsorship") or "unknown"
-        _persist(conn, job, analysis, profile, weights, store_requirements=False)
+        _persist(conn, job, analysis, profile, weights, tiers, store_requirements=False)
         stats.reused += 1
         stats.scored += 1
 
@@ -195,7 +196,7 @@ def run(
                         # Heuristic overrides the LLM when it is confident (§10).
                         heuristic = sponsorship_classifier.classify_heuristic(job["description"])
                         job["sponsorship_status"] = heuristic or analysis.get("sponsorship") or "unknown"
-                    _persist(conn, job, analysis, profile, weights)
+                    _persist(conn, job, analysis, profile, weights, tiers)
                     stats.scored += 1
                 except QuotaExhausted:
                     raise

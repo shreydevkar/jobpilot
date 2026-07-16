@@ -55,6 +55,9 @@ def load(page, name: str) -> None:
     ("https://jobs.ashbyhq.com/hooli/xyz", ats_detector.ASHBY),
     ("https://acme.wd1.myworkdayjobs.com/careers/job/123", ats_detector.WORKDAY),
     ("https://tesla.com/careers/search/job/123", ats_detector.UNKNOWN),
+    # Greenhouse embedded on a company's own careers site — gh_jid is the tell.
+    ("https://www.akunacapital.com/careers/job/8035515/?gh_jid=8035515", ats_detector.GREENHOUSE),
+    ("https://www.brex.com/careers/8490327002?gh_jid=8490327002", ats_detector.GREENHOUSE),
 ])
 def test_detect(url, expected):
     assert ats_detector.detect(url) == expected

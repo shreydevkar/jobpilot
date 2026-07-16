@@ -15,7 +15,7 @@ import yaml
 from jobpilot.config import CONFIG_DIR, ConfigError, load_profile, load_sources
 
 PROFILE_SCALAR_KEYS = ("name", "email", "phone", "location", "linkedin", "github", "portfolio")
-PROFILE_LIST_KEYS = ("preferred_locations", "exclusions", "tracks")
+PROFILE_LIST_KEYS = ("exclusions", "tracks")
 
 
 def _backup(path: Path) -> Path:

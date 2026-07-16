@@ -1,0 +1,344 @@
+# config/location_tiers.yaml
+#
+# Track-aware location weighting for fit_scorer.location_match().
+# Returned value is 0.0–1.0 and is multiplied by scoring_weights.<track>.location_match
+# to produce the location's contribution to the total fit score.
+#
+# Resolution order for a given (job.location, job.track):
+#   1. Match job.location against `locations[city].aliases` (case-insensitive substring).
+#   2. If matched, return `locations[city][job.track]` if defined, else `locations[city].default`.
+#   3. If no match, return `fallback_tier`.
+#   4. Remote roles resolve via the `Remote` entry.
+#
+# Track keys must match jobpilot's track_router output: 'swe', 'ds', 'finance', 'other'.
+# 'default' is used when a job's track isn't listed or is 'other'.
+
+fallback_tier: 0.15          # location not listed at all (probably irrelevant market)
+
+locations:
+
+  # =====================================================================
+  # TIER 1 — US primary markets. Strong across tracks, high sponsorship rate.
+  # =====================================================================
+  Boston:
+    default: 1.0
+    aliases: [Boston, Cambridge, "Boston, MA", "Cambridge, MA"]
+  New York:
+    default: 1.0
+    aliases: ["New York", NYC, Manhattan, "New York, NY", "New York City"]
+  San Francisco:
+    default: 1.0
+    aliases: ["San Francisco", SF, "SF Bay Area", "Bay Area", "San Francisco, CA"]
+  Palo Alto:
+    default: 1.0
+    aliases: ["Palo Alto", "Palo Alto, CA", "Mountain View", "Menlo Park"]
+  Fremont:
+    default: 1.0
+    aliases: [Fremont, "Fremont, CA"]
+  Seattle:
+    default: 1.0
+    aliases: [Seattle, Bellevue, Redmond, "Seattle, WA"]
+  Austin:
+    default: 1.0
+    aliases: [Austin, "Austin, TX"]
+  San Jose:
+    default: 1.0              # South Bay HQs not covered by the SF/Palo Alto aliases
+    aliases: ["San Jose", "San Jose, CA", Sunnyvale, "Santa Clara", Cupertino, "South Bay"]
+
+  # =====================================================================
+  # TIER 1 with track skew — city is strong overall but exceptional
+  # for a specific track (or weaker for pure SWE than the numbers suggest).
+  # =====================================================================
+  Chicago:
+    default: 0.9              # solid Big Tech and enterprise SWE
+    finance: 1.0              # Jump, Citadel Securities, IMC, DRW, Optiver, Belvedere
+    ds: 1.0                   # heavy financial DS + Big Tech satellite
+    aliases: [Chicago, "Chicago, IL"]
+  Miami:
+    default: 0.6              # weaker for pure SWE; ecosystem still maturing
+    finance: 1.0              # Citadel HQ moved here; Blackstone, growing fintech
+    ds: 0.85
+    aliases: [Miami, "Miami, FL", "Miami-Dade"]
+  Jersey City:
+    default: 0.8              # effectively NYC market, not caught by NYC aliases
+    finance: 0.95             # bank tech across the river; DTCC, Fidelity, IPC
+    aliases: ["Jersey City", "Jersey City, NJ", Hoboken, "Newark, NJ"]
+  Stamford:
+    default: 0.5              # thin outside finance
+    finance: 0.95             # Point72, AQR (Greenwich), Bridgewater (Westport)
+    aliases: [Stamford, "Stamford, CT", Greenwich, "Greenwich, CT", "Westport, CT"]
+  Philadelphia:
+    default: 0.7
+    finance: 0.95             # SIG/Susquehanna (Bala Cynwyd), Vanguard (Malvern)
+    aliases: [Philadelphia, Philly, "Philadelphia, PA", "Bala Cynwyd", "Malvern, PA"]
+
+  # =====================================================================
+  # US TIER 2 — strong regional markets; solid odds, slightly thinner
+  # sponsorship pipelines than Tier 1.
+  # =====================================================================
+  Los Angeles:
+    default: 0.85             # Snap, Riot, SpaceX, streaming tech
+    aliases: ["Los Angeles", "Los Angeles, CA", "Santa Monica", "Culver City", "El Segundo", "Venice, CA"]
+  Washington DC:
+    default: 0.8              # HQ2/Arlington, big consulting; clearance roles excluded anyway
+    ds: 0.85
+    aliases: ["Washington, DC", "Washington DC", "Washington, D.C.", Arlington, "Arlington, VA", "McLean, VA", "Reston, VA", "Bethesda, MD"]
+  Denver:
+    default: 0.8
+    aliases: [Denver, "Denver, CO", Boulder, "Boulder, CO"]
+  Atlanta:
+    default: 0.8
+    finance: 0.9              # "Transaction Alley" — Global Payments, NCR, Fiserv
+    aliases: [Atlanta, "Atlanta, GA"]
+  Dallas:
+    default: 0.75
+    finance: 0.85             # Goldman's second-largest US campus; Schwab, Fidelity
+    aliases: [Dallas, "Dallas, TX", Plano, Irving, "Fort Worth", "Dallas-Fort Worth", DFW]
+  San Diego:
+    default: 0.75
+    ds: 0.85                  # Illumina, Qualcomm AI, biotech genomics
+    aliases: ["San Diego", "San Diego, CA", "La Jolla"]
+  Raleigh-Durham:
+    default: 0.75             # RTP — IBM, Cisco, Red Hat, biotech
+    ds: 0.8
+    aliases: [Raleigh, Durham, "Raleigh, NC", "Durham, NC", "Research Triangle", RTP, "Cary, NC"]
+  Pittsburgh:
+    default: 0.7
+    ds: 0.85                  # CMU orbit — robotics, ML labs, Duolingo
+    aliases: [Pittsburgh, "Pittsburgh, PA"]
+  Salt Lake City:
+    default: 0.7              # Silicon Slopes
+    finance: 0.8              # Goldman SLC is its largest office outside NYC
+    aliases: ["Salt Lake City", "Salt Lake City, UT", Lehi, "Provo, UT", "Silicon Slopes"]
+  Houston:
+    default: 0.65
+    finance: 0.75             # energy trading desks
+    aliases: [Houston, "Houston, TX", "The Woodlands"]
+  Charlotte:
+    default: 0.6
+    finance: 0.85             # BofA HQ, Wells Fargo east-coast hub
+    aliases: [Charlotte, "Charlotte, NC"]
+  Phoenix:
+    default: 0.65             # chips buildout (Intel, TSMC), regional hubs
+    aliases: [Phoenix, "Phoenix, AZ", Tempe, Chandler, Scottsdale]
+  Minneapolis:
+    default: 0.65             # Target, UnitedHealth/Optum tech
+    ds: 0.75
+    aliases: [Minneapolis, "Minneapolis, MN", "St. Paul", "Twin Cities"]
+  Portland:
+    default: 0.65             # Nike tech, Intel Hillsboro
+    aliases: [Portland, "Portland, OR", Hillsboro, Beaverton]
+
+  # =====================================================================
+  # US TIER 3 — real but thinner markets; take a strong match, don't chase.
+  # =====================================================================
+  Nashville:
+    default: 0.55             # healthcare tech, Oracle campus buildout
+    aliases: [Nashville, "Nashville, TN"]
+  Columbus:
+    default: 0.55             # JPMC tech hub, Intel Ohio
+    finance: 0.7
+    aliases: [Columbus, "Columbus, OH"]
+  Detroit:
+    default: 0.5
+    swe: 0.6                  # Ann Arbor startups, auto software
+    aliases: [Detroit, "Detroit, MI", "Ann Arbor", "Ann Arbor, MI"]
+  Baltimore:
+    default: 0.5
+    finance: 0.7              # T. Rowe Price, Morgan Stanley Baltimore tech
+    aliases: [Baltimore, "Baltimore, MD"]
+  Tampa:
+    default: 0.5
+    finance: 0.65             # Citi, JPMC operations tech
+    aliases: [Tampa, "Tampa, FL", "St. Petersburg, FL", Orlando, "Orlando, FL"]
+  St. Louis:
+    default: 0.5
+    finance: 0.65             # Edward Jones, Stifel; Square/Block office
+    aliases: ["St. Louis", "St Louis", "Saint Louis", "St. Louis, MO"]
+  Kansas City:
+    default: 0.45
+    aliases: ["Kansas City", "Kansas City, MO", "Kansas City, KS"]
+  Indianapolis:
+    default: 0.45             # Salesforce tower, insurtech
+    aliases: [Indianapolis, "Indianapolis, IN"]
+  Madison:
+    default: 0.5
+    ds: 0.6                   # Epic Systems (Verona), UW-Madison orbit
+    aliases: [Madison, "Madison, WI", "Verona, WI"]
+  Cincinnati:
+    default: 0.45             # Kroger tech (84.51°), P&G, Fifth Third
+    aliases: [Cincinnati, "Cincinnati, OH"]
+  Richmond:
+    default: 0.45
+    finance: 0.7              # Capital One tech (also McLean, caught by DC aliases)
+    aliases: [Richmond, "Richmond, VA"]
+  Las Vegas:
+    default: 0.4
+    aliases: ["Las Vegas", "Las Vegas, NV", Reno, "Reno, NV"]
+  Sacramento:
+    default: 0.4
+    aliases: [Sacramento, "Sacramento, CA", Folsom]
+  New Orleans:
+    default: 0.35
+    aliases: ["New Orleans", "New Orleans, LA"]
+  Oklahoma City:
+    default: 0.35
+    aliases: ["Oklahoma City", "Oklahoma City, OK", Tulsa, "Tulsa, OK"]
+  Milwaukee:
+    default: 0.4              # Northwestern Mutual tech, Rockwell
+    aliases: [Milwaukee, "Milwaukee, WI"]
+  Cleveland:
+    default: 0.4
+    aliases: [Cleveland, "Cleveland, OH", Akron]
+  Memphis:
+    default: 0.35             # FedEx tech
+    aliases: [Memphis, "Memphis, TN"]
+  Louisville:
+    default: 0.35             # Humana tech
+    aliases: [Louisville, "Louisville, KY"]
+  Birmingham:
+    default: 0.3
+    aliases: [Birmingham, "Birmingham, AL", Huntsville, "Huntsville, AL"]
+  Boise:
+    default: 0.4              # Micron HQ
+    aliases: [Boise, "Boise, ID"]
+  Albuquerque:
+    default: 0.3
+    aliases: [Albuquerque, "Albuquerque, NM", "Santa Fe, NM"]
+  Omaha:
+    default: 0.35             # Berkshire orbit, Mutual of Omaha
+    finance: 0.5
+    aliases: [Omaha, "Omaha, NE", "Lincoln, NE"]
+  Des Moines:
+    default: 0.35
+    finance: 0.5              # Principal, insurance tech
+    aliases: ["Des Moines", "Des Moines, IA"]
+  Buffalo:
+    default: 0.3
+    aliases: [Buffalo, "Buffalo, NY", Rochester, "Rochester, NY"]
+  Hartford:
+    default: 0.35
+    finance: 0.55             # insurance capital — Travelers, Aetna, The Hartford
+    aliases: [Hartford, "Hartford, CT", "New Haven, CT"]
+  Providence:
+    default: 0.45             # Boston-commutable; CVS Health tech (Woonsocket)
+    aliases: [Providence, "Providence, RI", "Woonsocket, RI"]
+  Honolulu:
+    default: 0.25
+    aliases: [Honolulu, "Honolulu, HI", Hawaii]
+  Anchorage:
+    default: 0.2
+    aliases: [Anchorage, "Anchorage, AK", Alaska]
+
+  # =====================================================================
+  # REMOTE — treated as first-class but slightly discounted because
+  # F-1/OPT constrains remote to US-based employers only.
+  # =====================================================================
+  Remote:
+    default: 0.9
+    aliases: [Remote, "Fully Remote", Anywhere, "Work from Home", "US Remote"]
+
+  # =====================================================================
+  # TIER 1 international — strong markets, straightforward sponsorship.
+  # =====================================================================
+  Dubai:
+    default: 0.85
+    swe: 0.8
+    finance: 1.0              # DIFC hub
+    ds: 0.9
+    aliases: [Dubai, "Dubai, UAE", DIFC]
+  Abu Dhabi:
+    default: 0.75
+    finance: 0.9              # ADGM, Mubadala, ADIA
+    ds: 0.85
+    aliases: ["Abu Dhabi", "Abu Dhabi, UAE", ADGM]
+  Singapore:
+    default: 1.0              # APAC HQ for most Big Tech + quant firms
+    aliases: [Singapore, SG, "Singapore, SG"]
+  Toronto:
+    default: 1.0              # strong Big Tech + fintech
+    finance: 0.9              # banking tech, capital markets
+    aliases: [Toronto, "Toronto, ON", "Toronto, Canada"]
+  London:
+    default: 1.0
+    finance: 1.0
+    aliases: [London, "London, UK", "London, England"]
+  Dublin:
+    default: 1.0              # European HQ for Google, Meta, Stripe, LinkedIn, Salesforce
+    aliases: [Dublin, "Dublin, Ireland"]
+
+  # =====================================================================
+  # TIER 2 — real markets, meaningful friction (language, quota, scale).
+  # =====================================================================
+  Vancouver:
+    default: 0.75
+    aliases: [Vancouver, "Vancouver, BC", "Vancouver, Canada"]
+  Montreal:
+    default: 0.75
+    ds: 0.9                   # Mila, Element AI heritage — genuinely strong ML scene
+    aliases: [Montreal, "Montreal, QC", Montréal]
+  Amsterdam:
+    default: 0.75
+    finance: 0.85             # Adyen, ING tech, growing fintech
+    aliases: [Amsterdam, "Amsterdam, NL", "Amsterdam, Netherlands"]
+  Berlin:
+    default: 0.75
+    swe: 0.85                 # N26, Trade Republic, Solaris, big startup scene
+    aliases: [Berlin, "Berlin, DE", "Berlin, Germany"]
+  Munich:
+    default: 0.7              # BMW, Siemens (energy relevance), some fintech
+    aliases: [Munich, München, "Munich, DE", "Munich, Germany"]
+
+  # =====================================================================
+  # TIER 2 — Switzerland. World-class comp; visa quota is the constraint.
+  # =====================================================================
+  Zurich:
+    default: 0.85             # Google, Meta, Apple, UBS tech
+    finance: 0.95
+    aliases: [Zurich, Zürich, "Zurich, CH", "Zurich, Switzerland"]
+  Geneva:
+    default: 0.75
+    finance: 0.9              # UBS wealth mgmt, private banking, commodities
+    aliases: [Geneva, Genève, "Geneva, CH"]
+  Zug:
+    default: 0.6
+    finance: 0.85             # Crypto Valley + Glencore/commodity trading tech
+    aliases: [Zug, "Zug, CH", "Crypto Valley"]
+  Basel:
+    default: 0.55             # pharma-dominant; less finance/energy overlap
+    ds: 0.75                  # Roche/Novartis computational teams
+    aliases: [Basel, "Basel, CH"]
+  Lausanne:
+    default: 0.55
+    swe: 0.65                 # EPFL-adjacent deep tech, Logitech
+    aliases: [Lausanne, "Lausanne, CH"]
+
+  # =====================================================================
+  # TIER 3 — Australia. Timezone friction is the real cost.
+  # =====================================================================
+  Sydney:
+    default: 0.7
+    finance: 0.8              # Atlassian, Canva, Block/Afterpay, Macquarie tech
+    aliases: [Sydney, "Sydney, NSW", "Sydney, AU"]
+  Melbourne:
+    default: 0.6
+    aliases: [Melbourne, "Melbourne, VIC", "Melbourne, AU"]
+
+  # =====================================================================
+  # TIER 4 — French Riviera. Low realistic odds; kept because user asked.
+  # If matches show up, they're likely to be from Sophia Antipolis.
+  # =====================================================================
+  Sophia Antipolis:
+    default: 0.4              # actual tech park — Amadeus, SAP, IBM R&D
+    swe: 0.5
+    aliases: ["Sophia Antipolis", Antipolis, "Sophia-Antipolis"]
+  Nice:
+    default: 0.25
+    aliases: [Nice, "Nice, France", "Nice, FR"]
+  Cannes:
+    default: 0.2
+    aliases: [Cannes, "Cannes, France"]
+  Monaco:
+    default: 0.3
+    finance: 0.5              # if you can crack it — private banking, family offices
+    aliases: [Monaco, "Monte Carlo", "Monte-Carlo"]

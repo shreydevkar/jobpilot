@@ -73,12 +73,21 @@ def tailor(request: Request, job_id: int):
                 worker_conn, job_id,
                 on_progress=lambda msg: queue.progress(task, msg),
             )
+            from jobpilot.tailor import keyword_coverage
+
+            coverage = result.coverage or {}
             return {
-                "resume_path": str(result.resume_path),
+                "resume_path": str(result.resume_path) if result.resume_path else None,
                 "strength": result.strength.score,
                 "capped": result.strength.capped_by_knockout,
                 "gaps": result.strength.gaps[:3],
                 "rejected": result.bullets_rejected,
+                "status": result.status,
+                "coverage": round(coverage.get("score", 0) * 100),
+                "missed": keyword_coverage.all_missed(coverage)[:6] if coverage else [],
+                "missing_must_haves": len(coverage.get("missed", {}).get("must_have", [])) if coverage else 0,
+                "total_must_haves": (len(coverage.get("missed", {}).get("must_have", []))
+                                     + len(coverage.get("matched", {}).get("must_have", []))) if coverage else 0,
             }
         finally:
             worker_conn.close()

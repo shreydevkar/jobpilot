@@ -120,7 +120,83 @@
           {% endfor %}
         </div>
       {% endif %}
+
+      {% if coverage %}
+        {% set bar = {'good': 'bg-emerald-500', 'low': 'bg-amber-500', 'poor': 'bg-rose-500'}[coverage_band] %}
+        {% set label = {'good': 'text-emerald-700', 'low': 'text-amber-700', 'poor': 'text-rose-700'}[coverage_band] %}
+        <div class="mt-4 border-t border-slate-100 pt-3">
+          {# The bar tracks required-keyword coverage, because that is what the gate
+             decides on. Showing the all-buckets score here would put a green bar next
+             to a refused resume, or a red one next to a resume that was written. #}
+          <div class="mb-1 flex items-baseline justify-between">
+            <span class="text-xs font-medium uppercase tracking-wide text-slate-500">Required keywords</span>
+            <span class="text-sm font-semibold tabular-nums {{ label }}">{{ required_pct }}%</span>
+          </div>
+          <div class="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div class="h-2 rounded-full {{ bar }}" style="width: {{ required_pct }}%"></div>
+          </div>
+          <p class="mt-1 text-xs text-slate-400">
+            {{ coverage.matched.must_have|length }} of
+            {{ coverage.missed.must_have|length + coverage.matched.must_have|length }} must-haves
+            · {{ coverage_pct }}% of all keywords
+          </p>
+          {% if coverage_band == 'poor' %}
+            <p class="mt-2 text-xs leading-snug text-rose-600">
+              Below 50% of must-haves — no resume was written. Tailoring cannot close
+              this gap without inventing skills.
+            </p>
+          {% elif coverage_band == 'low' %}
+            <p class="mt-2 text-xs leading-snug text-amber-700">Review before submitting.</p>
+          {% endif %}
+        </div>
+      {% endif %}
     </div>
+
+    {% if coverage %}
+    <div class="rounded-lg border border-slate-200 bg-white p-5">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Keyword alignment</h2>
+        {% if missed_all %}
+          <button type="button"
+                  onclick='navigator.clipboard.writeText({{ missed_all|join(", ")|tojson }}).then(() => this.textContent = "Copied")'
+                  class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  title="Copy the missed keywords — if one is a skill you actually have, add it to resume_base.json and re-tailor">
+            Copy missed keywords
+          </button>
+        {% endif %}
+      </div>
+
+      {% for bucket, title in [('must_have', 'Must have'), ('important', 'Important'),
+                               ('nice_to_have', 'Nice to have'), ('ats_phrases', 'ATS phrases')] %}
+        {% if coverage.matched[bucket] or coverage.missed[bucket] %}
+          <div class="mb-3">
+            <p class="mb-1 text-xs font-medium text-slate-500">
+              {{ title }}
+              <span class="text-slate-400">
+                ({{ coverage.matched[bucket]|length }}/{{ coverage.matched[bucket]|length + coverage.missed[bucket]|length }})
+              </span>
+            </p>
+            <div class="flex flex-wrap gap-1">
+              {% for term in coverage.matched[bucket] %}
+                <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
+                      {% if term in coverage.matched_via_synonym %}title="matched via a synonym — half credit"{% endif %}>
+                  {{ term }}{% if term in coverage.matched_via_synonym %}<span class="text-emerald-500">*</span>{% endif %}
+                </span>
+              {% endfor %}
+              {% for term in coverage.missed[bucket] %}
+                <span class="rounded bg-rose-50 px-1.5 py-0.5 text-xs text-rose-700 ring-1 ring-inset ring-rose-600/20">{{ term }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      {% endfor %}
+
+      <p class="mt-3 border-t border-slate-100 pt-2 text-xs leading-snug text-slate-400">
+        Missed keywords are never added to your resume. If one is a skill you actually have,
+        add it to <code>data/resume_base.json</code> and re-tailor.
+      </p>
+    </div>
+    {% endif %}
 
     <div class="rounded-lg border border-slate-200 bg-white p-5">
       <div class="mb-3 flex items-center justify-between">

@@ -39,6 +39,11 @@ _MIGRATIONS = (
     ("jobs", "seniority_level", "TEXT"),
     ("jobs", "years_experience", "INTEGER"),
     ("jobs", "analyzed_at", "TEXT"),
+    # Keyword coverage of the tailored resume (KEYWORD_TAILORING_SPEC §5-§7).
+    # Stored rather than recomputed: the dashboard must show the coverage of the
+    # docx that actually shipped, not of whatever resume_base.json says today.
+    ("applications", "coverage_score", "REAL"),
+    ("applications", "coverage_json", "TEXT"),
 )
 
 

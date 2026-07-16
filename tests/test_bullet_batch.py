@@ -53,7 +53,7 @@ def _ok_batch():
 
 def test_batch_rewrites_every_bullet_in_one_call():
     cli = RecordingCLI(batch_response=_ok_batch())
-    tailored, results = br.tailor_resume(RESUME, JOB, None, cli)
+    tailored, results, _ = br.tailor_resume(RESUME, JOB, None, cli)
 
     assert cli.batch_calls == 1
     assert cli.single_calls == 0          # the whole point: 1 call, not 3
@@ -67,7 +67,7 @@ def test_batch_output_still_passes_the_fabrication_gate():
     poisoned[0]["text"] = "Built a 20-year financial model for a BESS project using Kubernetes."
     cli = RecordingCLI(batch_response=poisoned)
 
-    _, results = br.tailor_resume(RESUME, JOB, None, cli)
+    _, results, _ = br.tailor_resume(RESUME, JOB, None, cli)
     c1 = next(r for r in results if r.bullet_id == "c-1")
     assert not c1.rewritten
     assert c1.final == RESUME["experience"][0]["bullets"][0]["text"]   # original kept
@@ -76,7 +76,7 @@ def test_batch_output_still_passes_the_fabrication_gate():
 
 def test_missing_id_falls_back_to_a_single_call():
     cli = RecordingCLI(batch_response=[b for b in _ok_batch() if b["id"] != "g-1"])
-    _, results = br.tailor_resume(RESUME, JOB, None, cli)
+    _, results, _ = br.tailor_resume(RESUME, JOB, None, cli)
 
     assert cli.batch_calls == 1
     assert cli.single_calls == 1          # only the missing bullet
@@ -93,7 +93,7 @@ def test_invented_id_is_ignored():
 
 def test_malformed_json_falls_back_to_per_bullet():
     cli = RecordingCLI(batch_raises=json.JSONDecodeError("bad", "doc", 0))
-    _, results = br.tailor_resume(RESUME, JOB, None, cli)
+    _, results, _ = br.tailor_resume(RESUME, JOB, None, cli)
 
     assert cli.batch_calls == 1
     assert cli.single_calls == 3          # every bullet retried alone
@@ -102,13 +102,13 @@ def test_malformed_json_falls_back_to_per_bullet():
 
 def test_cli_error_falls_back_to_per_bullet():
     cli = RecordingCLI(batch_raises=ClaudeCLIError("boom"))
-    _, results = br.tailor_resume(RESUME, JOB, None, cli)
+    _, results, _ = br.tailor_resume(RESUME, JOB, None, cli)
     assert cli.single_calls == 3
 
 
 def test_non_list_response_falls_back():
     cli = RecordingCLI(batch_response={"id": "c-1", "text": "not a list"})
-    _, results = br.tailor_resume(RESUME, JOB, None, cli)
+    _, results, _ = br.tailor_resume(RESUME, JOB, None, cli)
     assert cli.single_calls == 3
 
 

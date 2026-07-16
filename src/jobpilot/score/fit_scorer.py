@@ -69,13 +69,61 @@ def _seniority_match(requirements: dict, title: str) -> float:
     return 0.6
 
 
-def _location_match(location: str | None, remote: bool, preferred: list[str]) -> float | None:
-    if remote:
-        return 1.0
-    if not location:
-        return None  # no signal
-    lowered = location.lower()
-    return 1.0 if any(p.lower() in lowered for p in preferred) else 0.3
+def _match_location(location_str: str, locations: dict) -> str | None:
+    """Case-insensitive match against city names and aliases; returns the canonical
+    city key. Priority: exact on city key > exact on alias > substring on alias.
+
+    The two passes are deliberate and must not be collapsed into one
+    substring-first pass: a job in "New York" would then be captured by whichever
+    alias happened to be a substring of it first.
+    """
+    loc_lower = location_str.strip().lower()
+
+    for city, entry in locations.items():
+        if city.lower() == loc_lower:
+            return city
+        for alias in entry.get("aliases", []):
+            if str(alias).lower() == loc_lower:
+                return city
+
+    # Pass 2: substring — handles "San Francisco, CA (Hybrid)" and friends.
+    for city, entry in locations.items():
+        for alias in entry.get("aliases", []):
+            if str(alias).lower() in loc_lower:
+                return city
+
+    return None
+
+
+def _tier_for(city: str, entry: dict, track: str | None) -> float:
+    track_key = track if track in ("swe", "ds", "finance") else "default"
+    return float(entry.get(track_key, entry["default"]))
+
+
+def location_match(job: dict, tiers: dict) -> float:
+    """0.0-1.0 from the tiered, track-aware weights in config/location_tiers.yaml.
+
+    A remote job takes the better of its Remote tier and its city tier: a remote
+    role listed in New York is still a New York role, and a remote role in a city
+    that isn't in the table shouldn't collapse to fallback just for being remote.
+    """
+    locations = tiers["locations"]
+    fallback = float(tiers["fallback_tier"])
+    track = job.get("track")
+
+    city_tier: float | None = None
+    location = job.get("location")
+    if location:
+        matched = _match_location(location, locations)
+        if matched:
+            city_tier = _tier_for(matched, locations[matched], track)
+
+    if job.get("remote"):
+        remote_entry = locations.get("Remote")
+        remote_tier = _tier_for("Remote", remote_entry, track) if remote_entry else fallback
+        return max(remote_tier, city_tier) if city_tier is not None else remote_tier
+
+    return city_tier if city_tier is not None else fallback
 
 
 def _keyword_component(text: str, keywords: tuple[str, ...]) -> float:
@@ -84,7 +132,8 @@ def _keyword_component(text: str, keywords: tuple[str, ...]) -> float:
     return min(1.0, hits / 3)  # 3+ domain keyword hits = full credit
 
 
-def score_job(job: dict, requirements: dict, profile: dict, weights_by_track: dict) -> tuple[float, str]:
+def score_job(job: dict, requirements: dict, profile: dict, weights_by_track: dict,
+              location_tiers: dict) -> tuple[float, str]:
     """Returns (fit_score 0-100, fit_reasoning)."""
     track = job.get("track") or "swe"
     weights: dict = weights_by_track.get(track) or weights_by_track.get("swe", {})
@@ -96,7 +145,7 @@ def score_job(job: dict, requirements: dict, profile: dict, weights_by_track: di
         "skill_match": skill,
         "seniority_match": _seniority_match(requirements, job.get("title", "")),
         "sponsorship_match": SPONSORSHIP_COMPONENT.get(job.get("sponsorship_status") or "unknown", 0.6),
-        "location_match": _location_match(job.get("location"), bool(job.get("remote")), profile.get("preferred_locations", [])),
+        "location_match": location_match(job, location_tiers),
         "domain_bonus": _keyword_component(text, ENERGY_FINTECH_KEYWORDS),
         "ml_project_relevance": _keyword_component(text, ML_KEYWORDS),
         "domain_match": _keyword_component(text, FINANCE_DOMAIN_KEYWORDS),

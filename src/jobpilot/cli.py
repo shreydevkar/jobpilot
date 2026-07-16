@@ -227,6 +227,29 @@ def tailor(
     console.print(f"\nbullets rewritten: {result.bullets_rewritten}, kept original: {result.bullets_rejected}")
     for rejection in result.rejections:
         console.print(f"  [dim]rejected {rejection}[/]")
+    if result.bullets_dropped:
+        console.print(f"  [dim]dropped to fit one page: {', '.join(result.bullets_dropped)}[/]")
+
+    coverage = result.coverage or {}
+    if coverage.get("weighted_max"):
+        from jobpilot.tailor import keyword_coverage
+
+        # Two numbers, because they answer different questions: must-have coverage
+        # is what the gate decides on, overall is how much of the JD's whole
+        # keyword surface the resume speaks to.
+        color = {"good": "green", "low": "yellow", "poor": "red"}[keyword_coverage.gate_band(coverage)]
+        required_pct = coverage.get("must_have_score", 0.0) * 100
+        console.print(f"\n[{color}]required-keyword coverage: {required_pct:.0f}%[/]"
+                      f" [dim](overall {coverage['score'] * 100:.0f}%)[/]")
+        missed = keyword_coverage.all_missed(coverage)
+        if missed:
+            console.print(f"  [dim]missing: {', '.join(missed[:8])}[/]")
+
+    if result.status == "poor_fit_keyword":
+        console.print("\n[red]No resume written.[/] Coverage is below 50% — this job likely isn't "
+                      "a match, and tailoring can't close the gap without inventing skills.")
+        return
+
     if not dry_run:
         console.print(f"\n[green]resume[/] {result.resume_path}")
         if result.cover_letter_path:
@@ -281,7 +304,7 @@ def autopilot(
     # ONE client across every job: a fresh ClaudeCLI per job would reset the
     # per-minute and per-hour windows and defeat the §10.1 throttle entirely.
     client = ClaudeCLI(conn=conn)
-    tailored, failed = 0, 0
+    tailored, failed, skipped = 0, 0, 0
 
     for row in rows:
         console.print(f"\n[bold]{row['company']}[/] — {row['title'][:60]}")
@@ -298,12 +321,19 @@ def autopilot(
             console.print(f"  [red]{exc}[/]")
             failed += 1
             continue
+        if not result.written:
+            skipped += 1
+            console.print(f"  [yellow]skipped[/] keyword coverage "
+                          f"{result.coverage['score'] * 100:.0f}% (< 50%) — no resume written")
+            continue
         tailored += 1
-        console.print(f"  [green]strength {result.strength.score:.0f}/100[/]  {result.resume_path.name}")
+        console.print(f"  [green]strength {result.strength.score:.0f}/100[/]  {result.resume_path.name}"
+                      + (f"  [yellow](coverage {result.coverage['score'] * 100:.0f}%)[/]"
+                         if result.status == "tailored_low_coverage" else ""))
 
     conn.close()
-    console.print(f"\n[bold]Done.[/] tailored {tailored}, failed {failed}, "
-                  f"claude calls used: {client.calls_made}")
+    console.print(f"\n[bold]Done.[/] tailored {tailored}, skipped (low keyword coverage) {skipped}, "
+                  f"failed {failed}, claude calls used: {client.calls_made}")
 
 
 @app.command()

@@ -13,6 +13,12 @@ from jobpilot import db
 
 QUEUED = "queued"
 TAILORED = "tailored"
+# Tailored, but the resume covers only 50-70% of the JD's keyword surface
+# (KEYWORD_TAILORING_SPEC §6). The docx exists; it ships with a warning.
+TAILORED_LOW_COVERAGE = "tailored_low_coverage"
+# Below 50% coverage: no docx was written at all. Not a failure — the tool
+# saying this submission isn't worth the cycle.
+POOR_FIT_KEYWORD = "poor_fit_keyword"
 PREFILLED = "prefilled"
 SUBMITTED = "submitted"
 OA = "oa"
@@ -22,23 +28,36 @@ OFFER = "offer"
 REJECTED = "rejected"
 GHOSTED = "ghosted"
 
-ALL_STATUSES = (QUEUED, TAILORED, PREFILLED, SUBMITTED, OA, PHONE, ONSITE, OFFER, REJECTED, GHOSTED)
+ALL_STATUSES = (QUEUED, TAILORED, TAILORED_LOW_COVERAGE, POOR_FIT_KEYWORD, PREFILLED,
+                SUBMITTED, OA, PHONE, ONSITE, OFFER, REJECTED, GHOSTED)
 
-# Statuses shown as kanban columns, in order (§14.1).
-KANBAN_COLUMNS = (TAILORED, PREFILLED, SUBMITTED, OA, PHONE, ONSITE, OFFER, REJECTED, GHOSTED)
+# Statuses shown as kanban columns, in order (§14.1). Every status a card can
+# hold must appear here, or board() files it into a column nothing renders.
+KANBAN_COLUMNS = (TAILORED, TAILORED_LOW_COVERAGE, POOR_FIT_KEYWORD, PREFILLED, SUBMITTED,
+                  OA, PHONE, ONSITE, OFFER, REJECTED, GHOSTED)
+
+# Statuses whose resume is good enough to send.
+TAILORED_ANY = (TAILORED, TAILORED_LOW_COVERAGE)
 
 # A response from the company (used for response-rate math).
 RESPONDED = (OA, PHONE, ONSITE, OFFER, REJECTED)
 # Interview pipeline.
-ACTIVE = (TAILORED, PREFILLED, SUBMITTED, OA, PHONE, ONSITE)
-TERMINAL = (OFFER, REJECTED, GHOSTED)
+ACTIVE = (TAILORED, TAILORED_LOW_COVERAGE, PREFILLED, SUBMITTED, OA, PHONE, ONSITE)
+TERMINAL = (OFFER, REJECTED, GHOSTED, POOR_FIT_KEYWORD)
 
 # Any application can be rejected or ghosted at any time; that's reality.
 _ALWAYS_ALLOWED = {REJECTED, GHOSTED}
 
 _TRANSITIONS: dict[str, set[str]] = {
-    QUEUED: {TAILORED},
-    TAILORED: {PREFILLED, SUBMITTED},          # submitted directly = applied elsewhere
+    QUEUED: {TAILORED, TAILORED_LOW_COVERAGE, POOR_FIT_KEYWORD},
+    TAILORED: {PREFILLED, SUBMITTED, TAILORED_LOW_COVERAGE},   # submitted directly = applied elsewhere
+    # A low-coverage resume is still a resume: you may send it knowingly. Re-tailoring
+    # after editing resume_base.json can promote it back to TAILORED.
+    TAILORED_LOW_COVERAGE: {PREFILLED, SUBMITTED, TAILORED},
+    # No docx was written, so there is nothing to prefill or submit. The only way
+    # out is to re-tailor — which is what happens once the base resume grows the
+    # skills the JD wanted (and the user actually has).
+    POOR_FIT_KEYWORD: {TAILORED, TAILORED_LOW_COVERAGE},
     PREFILLED: {SUBMITTED, TAILORED},          # back to tailored = re-tailor
     SUBMITTED: {OA, PHONE, ONSITE, OFFER},
     OA: {PHONE, ONSITE, OFFER},

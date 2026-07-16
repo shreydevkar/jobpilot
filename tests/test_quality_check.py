@@ -16,6 +16,21 @@ def test_rejects_fabricated_skill():
     assert any("kubernetes" in r for r in result.reasons)
 
 
+def test_stated_skill_may_be_woven_in():
+    """A term from the user's own skills section is an existing claim, not a
+    fabrication — allowed_terms exempts it from the tech-token check."""
+    rewritten = "Built a Python service on AWS that cut invoice processing time by 40% for 12 clients"
+    assert not qc.check_bullet(ORIGINAL, rewritten).ok  # without the allowance: fabrication
+    assert qc.check_bullet(ORIGINAL, rewritten, allowed_terms={"aws"}).ok
+
+
+def test_stated_skill_tokens_flattens_the_skills_section():
+    resume = {"skills": {"languages": {"strong": ["Python", "SQL"]},
+                         "libraries": {"tools": ["AWS", "Excel"]}}}
+    tokens = qc.stated_skill_tokens(resume)
+    assert {"python", "sql", "aws", "excel"} <= tokens
+
+
 def test_rejects_fabricated_metric():
     rewritten = "Built a Python service that cut invoice processing time by 90% for 12 clients"
     result = qc.check_bullet(ORIGINAL, rewritten)
@@ -107,3 +122,20 @@ def test_placeholder_check_ignores_readme_and_passes_clean_resume():
               "header": {"name": "Test Candidate"},
               "experience": [{"bullets": [{"text": "Built a thing"}]}]}
     assert qc.check_placeholders(resume).ok
+
+
+def test_hyphenated_tech_term_cannot_evade_the_fabrication_check():
+    """Regression: 'kubernetes-based' tokenized as one word, matched nothing in
+    TECH_TOKENS, and let a fabricated Kubernetes through."""
+    original = "Built a Python service that cut invoice processing time by 40%"
+    lie = "Built a Kubernetes-based Python service cutting invoice time by 40%"
+    result = qc.check_bullet(original, lie)
+    assert not result.ok
+    assert any("kubernetes" in r for r in result.reasons)
+
+
+def test_legitimately_hyphenated_tech_name_still_round_trips():
+    """The fix must not break tech names that contain a hyphen."""
+    original = "Trained models with scikit-learn on 12 datasets"
+    rewritten = "Used scikit-learn to train models across 12 datasets"
+    assert qc.check_bullet(original, rewritten).ok

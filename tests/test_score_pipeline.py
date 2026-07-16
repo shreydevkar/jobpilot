@@ -23,11 +23,14 @@ ANALYSIS = [{
 def seeded(conn, monkeypatch):
     monkeypatch.setattr(pipeline, "load_profile", lambda: {
         "skills": {"languages": {"strong": ["Python"]}},
-        "preferred_locations": ["Boston"],
         "exclusions": [],
     })
     monkeypatch.setattr(pipeline, "load_scoring_weights", lambda: {
         "swe": {"skill_match": 0.5, "seniority_match": 0.2, "sponsorship_match": 0.2, "location_match": 0.1}
+    })
+    monkeypatch.setattr(pipeline, "load_location_tiers", lambda: {
+        "fallback_tier": 0.15,
+        "locations": {"Boston": {"default": 1.0, "aliases": ["Boston", "Boston, MA"]}},
     })
     conn.execute(
         "INSERT INTO jobs (id, source, external_id, company, title, url, description, "
@@ -74,7 +77,7 @@ def test_rescore_picks_up_new_skills_without_the_model(seeded, monkeypatch):
     # The user learns Kubernetes: coverage rises, and no CLI call is needed.
     monkeypatch.setattr(pipeline, "load_profile", lambda: {
         "skills": {"languages": {"strong": ["Python"]}, "tools": ["Kubernetes"]},
-        "preferred_locations": ["Boston"], "exclusions": [],
+        "exclusions": [],
     })
     pipeline.run(seeded, limit=10, rescore_all=True, fetch_jds=False,
                  cli=fast_cli(lambda p, t: pytest.fail("no model call expected")))

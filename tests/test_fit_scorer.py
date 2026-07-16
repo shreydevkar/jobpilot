@@ -12,7 +12,15 @@ PROFILE = {
         "libraries": ["pandas", "FastAPI"],
         "domains": ["energy", "machine learning"],
     },
-    "preferred_locations": ["Boston", "New York", "San Francisco", "Remote"],
+}
+TIERS = {
+    "fallback_tier": 0.15,
+    "locations": {
+        "Boston": {"default": 1.0, "aliases": ["Boston", "Boston, MA"]},
+        "New York": {"default": 1.0, "aliases": ["New York", "NYC"]},
+        "San Francisco": {"default": 1.0, "aliases": ["San Francisco", "SF"]},
+        "Remote": {"default": 0.9, "aliases": ["Remote", "US Remote"]},
+    },
 }
 WEIGHTS = {
     "swe": {"skill_match": 0.35, "seniority_match": 0.20, "sponsorship_match": 0.20,
@@ -45,7 +53,7 @@ def test_track_router():
 def test_score_in_range_and_reasoning_present():
     job = {"title": "Software Engineer, New Grad", "location": "San Francisco, CA",
            "remote": 0, "track": "swe", "sponsorship_status": "sponsors", "description": ""}
-    fit, reasoning = fit_scorer.score_job(job, REQS_SWE, PROFILE, WEIGHTS)
+    fit, reasoning = fit_scorer.score_job(job, REQS_SWE, PROFILE, WEIGHTS, TIERS)
     assert 0 <= fit <= 100
     assert fit >= 70  # new-grad + sponsors + preferred location + python/sql matched
     assert "skill_match" in reasoning and "missing skills" in reasoning
@@ -54,9 +62,9 @@ def test_score_in_range_and_reasoning_present():
 def test_sponsors_outscores_no_sponsorship():
     base = {"title": "Software Engineer, New Grad", "location": "Boston, MA",
             "remote": 0, "track": "swe", "description": ""}
-    fit_sponsors, _ = fit_scorer.score_job({**base, "sponsorship_status": "sponsors"}, REQS_SWE, PROFILE, WEIGHTS)
-    fit_none, _ = fit_scorer.score_job({**base, "sponsorship_status": "no_sponsorship"}, REQS_SWE, PROFILE, WEIGHTS)
-    fit_unknown, _ = fit_scorer.score_job({**base, "sponsorship_status": "unknown"}, REQS_SWE, PROFILE, WEIGHTS)
+    fit_sponsors, _ = fit_scorer.score_job({**base, "sponsorship_status": "sponsors"}, REQS_SWE, PROFILE, WEIGHTS, TIERS)
+    fit_none, _ = fit_scorer.score_job({**base, "sponsorship_status": "no_sponsorship"}, REQS_SWE, PROFILE, WEIGHTS, TIERS)
+    fit_unknown, _ = fit_scorer.score_job({**base, "sponsorship_status": "unknown"}, REQS_SWE, PROFILE, WEIGHTS, TIERS)
     assert fit_sponsors > fit_unknown > fit_none
 
 
@@ -65,7 +73,7 @@ def test_senior_title_scores_low_on_seniority():
            "remote": 0, "track": "swe", "sponsorship_status": "sponsors", "description": ""}
     reqs = {"must_have": [], "nice_to_have": [], "disqualifiers": [],
             "years_experience_required": None, "seniority_level": None}
-    fit, reasoning = fit_scorer.score_job(job, reqs, PROFILE, WEIGHTS)
+    fit, reasoning = fit_scorer.score_job(job, reqs, PROFILE, WEIGHTS, TIERS)
     assert "seniority_match: 0.00" in reasoning
 
 

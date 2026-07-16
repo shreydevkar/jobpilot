@@ -52,3 +52,16 @@ CREATE TABLE IF NOT EXISTS llm_cache (
     response     TEXT NOT NULL,
     created_at   TEXT NOT NULL
 );
+
+-- The ATS keyword surface of a JD (specs/KEYWORD_TAILORING_SPEC.md §1).
+-- jd_hash keys the cache: a JD that hasn't changed is never re-extracted.
+CREATE TABLE IF NOT EXISTS keyword_profiles (
+    job_id           INTEGER PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,
+    must_have        TEXT NOT NULL,                   -- JSON array
+    important        TEXT NOT NULL,                   -- JSON array
+    nice_to_have     TEXT NOT NULL,                   -- JSON array
+    ats_phrases      TEXT NOT NULL,                   -- JSON array
+    synonyms         TEXT NOT NULL,                   -- JSON object
+    jd_hash          TEXT NOT NULL,                   -- SHA256 of the JD the keywords came from
+    extracted_at     TEXT NOT NULL
+);

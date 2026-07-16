@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
+from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -11,8 +13,40 @@ from jobpilot.track import status as st
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 REPORTS_DIR = PROJECT_ROOT / "logs" / "reports"
+MISSING_KEYWORDS_LOG = PROJECT_ROOT / "logs" / "missing_keywords.jsonl"
+
+TOP_MISSED_KEYWORDS = 20
 
 _DURATION_RE = re.compile(r"^(\d+)([dwm])$")
+
+
+def missed_keywords(since: date, log_path: Path | None = None) -> list[tuple[str, int]]:
+    """Which JD keywords we most often couldn't cover (KEYWORD_TAILORING_SPEC §8).
+
+    A term at the top of this list is either a skill worth learning, or one the
+    user already has and forgot to put in resume_base.json. The tool can't tell
+    which — that's the user's call, which is exactly why this is a report and not
+    an automatic edit.
+    """
+    path = log_path or MISSING_KEYWORDS_LOG
+    if not path.exists():
+        return []
+
+    counts: Counter[str] = Counter()
+    since_iso = since.isoformat()
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue  # a torn line shouldn't take down the digest
+            if (entry.get("at") or "")[:10] < since_iso:
+                continue
+            counts.update(term for term in entry.get("missing", []) if isinstance(term, str))
+    return counts.most_common(TOP_MISSED_KEYWORDS)
 
 
 def parse_since(value: str) -> date:
@@ -85,6 +119,7 @@ def gather(conn: sqlite3.Connection, since: date) -> dict:
         "response_rate": round(100 * responded_4w / submitted_4w) if submitted_4w else None,
         "needs_review": [dict(r) for r in needs_review],
         "stale": stale,
+        "missed_keywords": missed_keywords(since),
     }
 
 
@@ -144,6 +179,13 @@ def render_markdown(data: dict) -> str:
     if data["stale"]:
         out.append("\n## Follow up (>7 days, no response)\n")
         out.extend(f"- {s['company']} — {s['title']} (submitted {s['submitted_at'][:10]})" for s in data["stale"])
+
+    if data.get("missed_keywords"):
+        out.append("\n## Frequently missed keywords across your applications\n")
+        out.append("_JD terms your resume didn't cover. If one is a skill you actually have, "
+                   "add it to `data/resume_base.json` — it is never added for you._\n")
+        out.extend(f"- **{term}** — missed in {n} job{'s' if n != 1 else ''}"
+                   for term, n in data["missed_keywords"])
 
     if data["needs_review"]:
         out.append("\n## Needs manual sponsorship review\n")

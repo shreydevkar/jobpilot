@@ -44,7 +44,6 @@ async def save_profile(request: Request):
         "linkedin": form.get("linkedin", ""),
         "github": form.get("github", ""),
         "requires_sponsorship": form.get("requires_sponsorship") == "on",
-        "preferred_locations": csv_list("preferred_locations"),
         "exclusions": csv_list("exclusions"),
     }
     try:

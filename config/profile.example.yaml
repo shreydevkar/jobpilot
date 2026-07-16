@@ -68,7 +68,8 @@ exclusions:
   - "Manager"
   - "Director"
 
-preferred_locations: [Boston, New York, San Francisco, Seattle, Remote]
+# Location preference now lives in config/location_tiers.yaml — per-city, per-track
+# weights rather than a flat allow-list.
 
 # Companies where you have a contact. Used by the "Referral priority" sort.
 referrals:

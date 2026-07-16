@@ -66,25 +66,58 @@ class CheckResult:
 
 
 def _tokens(text: str) -> set[str]:
-    return {t.lower().strip(".") for t in _WORD_RE.findall(text)}
+    """Every token, plus the parts of any hyphenated compound.
+
+    Both halves matter. Keeping the whole token preserves the tech names that
+    legitimately contain a hyphen ('scikit-learn'). Adding the parts closes an
+    evasion: without it, "Kubernetes-based platform" tokenizes to
+    'kubernetes-based', which is not in TECH_TOKENS, and a fabricated Kubernetes
+    walks straight through the check.
+    """
+    out: set[str] = set()
+    for raw in _WORD_RE.findall(text):
+        token = raw.lower().strip(".")
+        if not token:
+            continue
+        out.add(token)
+        if "-" in token:
+            out.update(part for part in token.split("-") if part)
+    return out
 
 
 def _tech_tokens(text: str) -> set[str]:
     return {t for t in _tokens(text) if t in TECH_TOKENS}
 
 
+def stated_skill_tokens(resume: dict) -> set[str]:
+    """Tokens from the resume's skills section — the user's own stated claims.
+
+    A rewrite that introduces one of these into a bullet is voicing a claim the
+    resume already makes, not fabricating a new one. Everything else stays a
+    fabrication: the JD wanting a term never makes it true of the candidate."""
+    from jobpilot.textutil import flatten_skills
+
+    out: set[str] = set()
+    for group in (resume.get("skills") or {}).values():
+        for item in flatten_skills(group):
+            out |= _tokens(item)
+    return out
+
+
 def _dates(text: str) -> set[str]:
     return {" ".join(m.lower().rstrip(".").split()) for m in _DATE_RE.findall(text)}
 
 
-def check_bullet(original: str, rewritten: str) -> CheckResult:
+def check_bullet(original: str, rewritten: str, allowed_terms: set[str] | None = None) -> CheckResult:
     reasons: list[str] = []
 
     if not rewritten.strip():
         return CheckResult(False, ["empty rewrite"])
 
-    # 1. Fabrication: new technologies that weren't in the original.
-    invented = _tech_tokens(rewritten) - _tech_tokens(original)
+    # 1. Fabrication: new technologies that weren't in the original. Terms the
+    # user has stated in their skills section (`allowed_terms`) are exempt —
+    # weaving an existing claim into a bullet is emphasis, not invention.
+    invented = _tech_tokens(rewritten) - _tech_tokens(original) - (allowed_terms or set())
     if invented:
         reasons.append(f"fabricated skills: {', '.join(sorted(invented))}")
 

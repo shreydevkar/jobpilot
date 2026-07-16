@@ -6,8 +6,9 @@ import pytest
 from jobpilot import eligibility
 from jobpilot.score import fit_scorer
 
-F1 = {"visa": {"requires_sponsorship": True}, "skills": {"languages": ["Python"]},
-      "preferred_locations": ["San Francisco"]}
+F1 = {"visa": {"requires_sponsorship": True}, "skills": {"languages": ["Python"]}}
+TIERS = {"fallback_tier": 0.15,
+         "locations": {"San Francisco": {"default": 1.0, "aliases": ["San Francisco"]}}}
 CITIZEN = {**F1, "visa": {"requires_sponsorship": False}}
 
 JOB = {"title": "Data Scientist", "company": "Acme", "location": "San Francisco, CA",
@@ -79,8 +80,8 @@ def test_passing_mention_of_phd_in_the_description_does_not_knock_out():
 # --- integration with the fit ranking ----------------------------------------
 
 def test_fit_score_is_capped_by_a_knockout():
-    clean, _ = fit_scorer.score_job(JOB, reqs("BS in Computer Science"), F1, WEIGHTS)
-    phd, reasoning = fit_scorer.score_job(JOB, reqs("Ph.D. in biology"), F1, WEIGHTS)
+    clean, _ = fit_scorer.score_job(JOB, reqs("BS in Computer Science"), F1, WEIGHTS, TIERS)
+    phd, reasoning = fit_scorer.score_job(JOB, reqs("Ph.D. in biology"), F1, WEIGHTS, TIERS)
 
     assert clean > eligibility.KNOCKOUT_CAP        # a good match ranks high
     assert phd <= eligibility.KNOCKOUT_CAP         # the PhD role cannot
@@ -98,7 +99,7 @@ def test_fit_and_strength_agree_about_eligibility():
                         .read_text(encoding="utf-8"))
     phd_reqs = reqs("Ph.D. in molecular biology")
 
-    fit, _ = fit_scorer.score_job(JOB, phd_reqs, F1, WEIGHTS)
+    fit, _ = fit_scorer.score_job(JOB, phd_reqs, F1, WEIGHTS, TIERS)
     strength = strength_score.compute(resume, {**JOB, "id": 1}, phd_reqs, F1)
 
     assert fit <= eligibility.KNOCKOUT_CAP

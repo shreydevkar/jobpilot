@@ -14,7 +14,6 @@ PROFILE = {
     "visa": {"status": "F-1", "requires_sponsorship": True,
              "work_auth_notes": "STEM OPT eligible"},
     "graduation": {"school": "Boston University", "date": "2026-12-15"},
-    "preferred_locations": ["Boston", "Remote"],
     "exclusions": ["Senior", "Staff"],
     "referrals": [{"company": "Tesla", "contact": "Contact Name"}],
 }
@@ -83,8 +82,8 @@ def test_update_profile_toggles_sponsorship(config_dir):
 
 def test_update_profile_cleans_list_entries(config_dir):
     config_writer.update_profile({"name": "S", "email": "e@x.com",
-                                  "preferred_locations": [" Boston ", "", "NYC"]})
-    assert read(config_dir / "profile.yaml")["preferred_locations"] == ["Boston", "NYC"]
+                                  "exclusions": [" Senior ", "", "Staff"]})
+    assert read(config_dir / "profile.yaml")["exclusions"] == ["Senior", "Staff"]
 
 
 def test_update_sources_toggles_and_edits_companies(config_dir):

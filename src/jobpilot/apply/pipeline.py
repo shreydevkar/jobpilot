@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
+from urllib.parse import urlparse
 
 from jobpilot import db
 from jobpilot.apply import ats_detector, questions
@@ -83,6 +84,25 @@ def prepare(conn: sqlite3.Connection, job_id: int) -> PrefillContext:
 DUPLICATE_RATIO = 0.75
 FORM_MOUNT_TIMEOUT_MS = 15_000
 HYDRATION_SETTLE_MS = 600
+EMBED_IFRAME_TIMEOUT_MS = 8_000
+GREENHOUSE_EMBED_IFRAME = "iframe#grnhse_iframe"
+
+
+def _enter_embedded_form(page) -> bool:
+    """Greenhouse boards on a company's own domain (detected via gh_jid) host
+    the real application form inside an iframe. Selectors cannot cross frame
+    boundaries, so navigate the tab to the iframe's own URL and fill the
+    hosted form directly. Returns True if we navigated."""
+    try:
+        frame_el = page.wait_for_selector(GREENHOUSE_EMBED_IFRAME,
+                                          timeout=EMBED_IFRAME_TIMEOUT_MS, state="attached")
+    except Exception:
+        return False  # no embed iframe — the form, if any, is in the page itself
+    src = frame_el.get_attribute("src") if frame_el else None
+    if not src:
+        return False
+    page.goto(src, wait_until="domcontentloaded")
+    return True
 
 
 def _await_form(page) -> None:
@@ -208,6 +228,10 @@ def prefill_page(
         raise ApplyError(f"no form filler for {ctx.ats}")
 
     page.goto(ctx.job["url"], wait_until="domcontentloaded")
+    # Greenhouse on a vanity domain: the form is inside Greenhouse's iframe,
+    # not the page we landed on. Hosted boards skip this (no embed iframe).
+    if ctx.ats == ats_detector.GREENHOUSE and "greenhouse.io" not in urlparse(ctx.job["url"]).netloc:
+        _enter_embedded_form(page)
     _await_form(page)
 
     report = filler.fill(page, profile, ctx.resume_path, ctx.cover_letter, scan_unhandled=False)

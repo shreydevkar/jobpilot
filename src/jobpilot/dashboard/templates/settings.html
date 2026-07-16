@@ -40,11 +40,11 @@
       </p>
 
       <div>
-        <label for="preferred_locations" class="mb-1 block font-medium text-slate-700">Preferred locations</label>
-        <input id="preferred_locations" name="preferred_locations"
-               value="{{ (profile.get('preferred_locations') or []) | join(', ') }}"
-               class="w-full rounded-md border border-slate-300 px-2 py-1.5">
-        <p class="mt-1 text-xs text-slate-400">Comma-separated.</p>
+        <span class="mb-1 block font-medium text-slate-700">Preferred locations</span>
+        <p class="text-xs leading-snug text-slate-400">
+          Superseded by <code>config/location_tiers.yaml</code>, which weights each city per track
+          (0.0&ndash;1.0) instead of a flat allow-list. Edit that file and re-score to change rankings.
+        </p>
       </div>
 
       <div>

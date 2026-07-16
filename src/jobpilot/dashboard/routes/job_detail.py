@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Request
@@ -8,6 +9,7 @@ from fastapi.responses import HTMLResponse
 from jobpilot.config import ConfigError, load_profile
 from jobpilot.dashboard import breakdown, queries
 from jobpilot.dashboard.app import templates
+from jobpilot.tailor import extract_keywords, keyword_coverage
 
 router = APIRouter()
 
@@ -34,6 +36,20 @@ def _strength(conn, job) -> object | None:
     return strength_score.compute(resume, dict(job), requirements, profile)
 
 
+def _coverage(application) -> dict | None:
+    """The keyword coverage of the resume that actually shipped (§7).
+
+    Read back from the application row rather than recomputed: recomputing would
+    score today's resume_base.json, not the docx sitting on disk.
+    """
+    if application is None or not application["coverage_json"]:
+        return None
+    try:
+        return json.loads(application["coverage_json"])
+    except (json.JSONDecodeError, TypeError):
+        return None
+
+
 @router.get("/jobs/{job_id}", response_class=HTMLResponse)
 def job_detail(request: Request, job_id: int):
     conn = request.state.db
@@ -45,6 +61,8 @@ def job_detail(request: Request, job_id: int):
     application = conn.execute(
         "SELECT * FROM applications WHERE job_id = ?", (job_id,)
     ).fetchone()
+    coverage = _coverage(application)
+    keywords = extract_keywords.load(conn, job_id)
 
     tailor_prompt = (
         f"Tailor my resume for job #{job_id} ({job['company']} {job['title']}). "
@@ -68,6 +86,14 @@ def job_detail(request: Request, job_id: int):
             "requirements": queries.get_requirements(conn, job_id),
             "strength": _strength(conn, job),
             "application": application,
+            "coverage": coverage,
+            "coverage_pct": round(coverage["score"] * 100) if coverage else None,
+            # The band must reflect the decision the gate actually made, so the page
+            # can never show "good" next to a job whose resume was refused.
+            "required_pct": round(coverage.get("must_have_score", 0) * 100) if coverage else None,
+            "coverage_band": keyword_coverage.gate_band(coverage) if coverage else None,
+            "missed_all": keyword_coverage.all_missed(coverage) if coverage else [],
+            "keywords": keywords,
             "tailor_prompt": tailor_prompt,
             "debug_prompt": debug_prompt,
         },

@@ -41,12 +41,13 @@ def test_flatten_skills_handles_flat_lists_and_empties():
 
 
 def test_fit_scorer_reads_nested_profile_skills():
-    profile = {"skills": {"languages": {"strong": ["Python"]}}, "preferred_locations": []}
+    profile = {"skills": {"languages": {"strong": ["Python"]}}}
+    tiers = {"fallback_tier": 0.15, "locations": {}}
     reqs = {"must_have": [{"text": "Proficiency in Python", "category": "skill"}],
             "nice_to_have": [], "disqualifiers": []}
     weights = {"swe": {"skill_match": 1.0}}
     fit, reasoning = fit_scorer.score_job({**JOB, "track": "swe", "remote": 0, "location": None},
-                                          reqs, profile, weights)
+                                          reqs, profile, weights, tiers)
     assert fit == 100.0  # would be 0 if 'strong' were treated as the skill
 
 
@@ -103,7 +104,7 @@ def test_strength_score_counts_leadership_bullets():
 def test_tailor_covers_leadership_section(batch):
     """Every bullet in all three sections gets a rewrite attempt, batched or not."""
     # 20 bullets > the 10/min throttle, so use a fake clock or this really sleeps.
-    _, results = bullet_rewriter.tailor_resume(
+    _, results, _ = bullet_rewriter.tailor_resume(
         REAL_RESUME, JOB,
         {"must_have": [], "nice_to_have": [], "disqualifiers": []},
         fast_cli(echo_bullets),

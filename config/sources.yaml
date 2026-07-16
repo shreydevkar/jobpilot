@@ -8,10 +8,17 @@ sources:
   # (ramp/notion -> Ashby, plaid -> Lever, figma/mercury/brex -> Greenhouse).
   greenhouse:
     enabled: true
-    companies: [stripe, databricks, anthropic, figma, mercury, brex]
+    # Finance/quant + consulting slugs verified live 2026-07-16 via boards-api
+    # (wehrtyou = Hudson River Trading, drweng = DRW).
+    companies: [stripe, databricks, anthropic, figma, mercury, brex,
+                point72, wehrtyou, drweng, jumptrading, akunacapital, imc,
+                squarepointcapital, towerresearchcapital, virtu, clearstreet,
+                pdtpartners, flowtraders,
+                capco, charlesriverassociates, accordion, guidepoint,
+                keystonestrategy, thoughtworks]
   lever:
     enabled: true
-    companies: [plaid]
+    companies: [plaid, valkyrietrading]
   ashby:
     enabled: true
     companies: [ramp, notion]
